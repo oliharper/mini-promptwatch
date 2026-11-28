@@ -1,6 +1,8 @@
+import * as stylex from "@stylexjs/stylex";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProject, listPrompts } from "../../../projects/projects.ts";
+import { ui } from "../../ui.ts";
 import { addPromptAction, deletePromptAction, updatePromptAction } from "../actions.ts";
 import { PromptForm } from "./prompt-form.tsx";
 
@@ -13,12 +15,12 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
   return (
     <main>
       <Link href="/">All projects</Link>
-      <h1>{project.brandName}</h1>
+      <h1 {...stylex.props(styles.title)}>{project.brandName}</h1>
       <a href={project.websiteUrl}>{project.websiteUrl}</a>
 
       <h2>Prompts</h2>
-      <p>Questions a buyer would ask an AI model.</p>
-      <ol>
+      <p {...stylex.props(ui.muted)}>Questions a buyer would ask an AI model.</p>
+      <ol {...stylex.props(styles.list)}>
         {prompts.map((prompt) => (
           <li key={prompt.id}>
             <PromptForm
@@ -35,3 +37,15 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
     </main>
   );
 }
+
+const styles = stylex.create({
+  title: {
+    marginBottom: 0,
+  },
+  list: {
+    display: "grid",
+    gap: 8,
+    paddingInlineStart: 0,
+    listStyle: "none",
+  },
+});

@@ -1,9 +1,11 @@
+import * as stylex from "@stylexjs/stylex";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { countPings } from "../ping/ping.ts";
 import { listProjects } from "../projects/projects.ts";
 import { sendTestJob } from "./actions.ts";
+import { ui } from "./ui.ts";
 
 export default function Home() {
   return (
@@ -34,7 +36,8 @@ async function ProjectList() {
     <ul>
       {projects.map((project) => (
         <li key={project.id}>
-          <Link href={`/projects/${project.id}`}>{project.brandName}</Link> {project.websiteUrl}
+          <Link href={`/projects/${project.id}`}>{project.brandName}</Link>{" "}
+          <span {...stylex.props(ui.muted)}>{project.websiteUrl}</span>
         </li>
       ))}
     </ul>
