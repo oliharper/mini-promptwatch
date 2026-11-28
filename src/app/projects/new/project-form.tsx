@@ -10,7 +10,7 @@ export function ProjectForm() {
     <form action={formAction}>
       <label>
         Brand name
-        <input name="brandName" defaultValue={state.values?.brandName} required maxLength={100} />
+        <input name="brandName" defaultValue={state.values?.brandName} />
       </label>
       {state.errors?.brandName && <p role="alert">{state.errors.brandName[0]}</p>}
 
@@ -22,7 +22,6 @@ export function ProjectForm() {
           inputMode="url"
           placeholder="promptwatch.com"
           defaultValue={state.values?.websiteUrl}
-          required
         />
       </label>
       {state.errors?.websiteUrl && <p role="alert">{state.errors.websiteUrl[0]}</p>}

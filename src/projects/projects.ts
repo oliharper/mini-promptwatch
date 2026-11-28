@@ -8,9 +8,7 @@ const websiteUrl = z
   .string()
   .trim()
   .transform((value) => (/^https?:\/\//i.test(value) ? value : `https://${value}`))
-  .pipe(
-    z.url({ protocol: /^https?$/, hostname: z.regexes.domain, error: "Enter a website address" }),
-  );
+  .pipe(z.url({ hostname: z.regexes.domain, error: "Enter a website address" }));
 
 export const projectInput = z.object({
   brandName: z.string().trim().min(1, "Enter the brand name").max(100),
@@ -21,8 +19,8 @@ export const promptInput = z.object({
   text: z.string().trim().min(1, "Enter a question").max(500),
 });
 
-export type ProjectInput = z.infer<typeof projectInput>;
-export type PromptInput = z.infer<typeof promptInput>;
+type ProjectInput = z.infer<typeof projectInput>;
+type PromptInput = z.infer<typeof promptInput>;
 
 export async function createProject(input: ProjectInput) {
   const [project] = await db.insert(projects).values(input).returning({ id: projects.id });

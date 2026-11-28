@@ -17,18 +17,12 @@ export function PromptForm({ label, submitLabel, action, deleteAction, text = ""
 
   return (
     <form action={formAction}>
-      <input
-        name="text"
-        aria-label={label}
-        defaultValue={state.values?.text ?? text}
-        required
-        maxLength={500}
-      />
+      <input name="text" aria-label={label} defaultValue={state.values?.text ?? text} />
       <button type="submit" disabled={pending}>
         {submitLabel}
       </button>
       {deleteAction && (
-        <button type="submit" formAction={deleteAction} formNoValidate disabled={pending}>
+        <button type="submit" formAction={deleteAction} disabled={pending}>
           Delete
         </button>
       )}

@@ -39,8 +39,6 @@ test("a project is created and its prompts are added, edited and deleted", async
 
 test("invalid input is rejected with a message and the typed values stay", async ({ page }) => {
   await page.goto("/projects/new");
-  // Spaces pass the browser's "required" check, so the server's validation answers.
-  await page.getByLabel("Brand name").fill("   ");
   await page.getByLabel("Website").fill("not a website");
   await page.getByRole("button", { name: "Create project" }).click();
 
@@ -51,7 +49,6 @@ test("invalid input is rejected with a message and the typed values stay", async
   await page.getByLabel("Brand name").fill(uniqueBrand());
   await page.getByLabel("Website").fill("acme.example");
   await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByLabel("New question").fill("   ");
   await page.getByRole("button", { name: "Add" }).click();
 
   await expect(page.getByText("Enter a question")).toBeVisible();
