@@ -1,9 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { countPings } from "../ping/ping.ts";
 import { listProjects } from "../projects/projects.ts";
-import { sendTestJob } from "./actions.ts";
-import { Button, TextLink } from "./components.tsx";
+import { TextLink } from "./components.tsx";
 
 export default function Home() {
   return (
@@ -12,14 +10,6 @@ export default function Home() {
       <TextLink href="/projects/new">New project</TextLink>
       <Suspense fallback={<p>Loading…</p>}>
         <ProjectList />
-      </Suspense>
-
-      <h2 className="mt-8 text-xl font-bold">Queue check</h2>
-      <form action={sendTestJob}>
-        <Button type="submit">Send test job</Button>
-      </form>
-      <Suspense fallback={<p>Loading…</p>}>
-        <PingCounts />
       </Suspense>
     </main>
   );
@@ -39,18 +29,5 @@ async function ProjectList() {
         </li>
       ))}
     </ul>
-  );
-}
-
-async function PingCounts() {
-  await connection();
-  const { sent, processed } = await countPings();
-  return (
-    <dl>
-      <dt>Sent</dt>
-      <dd data-testid="sent">{sent}</dd>
-      <dt>Processed</dt>
-      <dd data-testid="processed">{processed}</dd>
-    </dl>
   );
 }

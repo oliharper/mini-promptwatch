@@ -1,2 +1,6 @@
 allowBuilds:
   esbuild: false
+  # Optional native speedups pulled in by Testcontainers' Docker client; not needed.
+  cpu-features: false
+  protobufjs: false
+  ssh2: false

@@ -11,6 +11,7 @@ import {
   promptInput,
   updatePrompt,
 } from "../../projects/projects.ts";
+import { startRun } from "../../runs/runs.ts";
 
 // After a rejected submit the form shows the errors and keeps what the user typed,
 // because React clears the fields after every submit.
@@ -66,5 +67,12 @@ export async function updatePromptAction(
 
 export async function deletePromptAction(id: string) {
   await deletePrompt(id);
+  refresh();
+}
+
+// Opens the new run, or the one still in progress. A project without prompts has nothing to run.
+export async function startRunAction(projectId: string) {
+  const runId = await startRun(projectId);
+  if (runId) redirect(`/projects/${projectId}/runs/${runId}`);
   refresh();
 }

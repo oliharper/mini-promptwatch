@@ -4,7 +4,7 @@ name: mini-promptwatch
 x-app: &app
   build: .
   image: mini-promptwatch
-  environment:
+  environment: &env
     DATABASE_URL: postgres://promptwatch:promptwatch@db:5432/promptwatch
 
 services:
@@ -41,6 +41,13 @@ services:
   worker:
     <<: *app
     command: ["node", "src/worker.ts"]
+    # Only the worker calls the models. Compose takes these values from .env or the shell;
+    # without them the worker uses fake models, which cost nothing.
+    environment:
+      <<: *env
+      MODELS: ${MODELS:-fake}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

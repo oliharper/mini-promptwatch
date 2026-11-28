@@ -17,6 +17,8 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
+      # Integration tests start their own Postgres in Docker (Testcontainers).
+      - run: pnpm test
       - run: pnpm exec playwright install --with-deps chromium
       # Builds the images and starts the whole stack with docker compose, as a reviewer would.
       - run: pnpm test:e2e

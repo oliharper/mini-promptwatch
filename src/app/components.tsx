@@ -26,3 +26,13 @@ export function Input(props: ComponentProps<"input">) {
 export function TextLink(props: ComponentProps<typeof Link>) {
   return <Link {...props} className="text-blue-700 underline" />;
 }
+
+// Times are shown in UTC: the server renders them and does not know the viewer's time zone.
+export function Time({ date }: { date: Date }) {
+  const text = date.toLocaleString("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+  });
+  return <time dateTime={date.toISOString()}>{text} UTC</time>;
+}
