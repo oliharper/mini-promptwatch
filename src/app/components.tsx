@@ -3,17 +3,18 @@ import type { ComponentProps } from "react";
 
 // Small building blocks shared by the pages. Each one owns its Tailwind classes.
 
-type ButtonProps = ComponentProps<"button"> & { variant?: "primary" | "secondary" };
+const buttonVariants = {
+  primary: "border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-700",
+  secondary: "border-neutral-900 bg-white hover:bg-neutral-100",
+};
+
+type ButtonProps = ComponentProps<"button"> & { variant?: keyof typeof buttonVariants };
 
 export function Button({ variant = "primary", ...props }: ButtonProps) {
   return (
     <button
       {...props}
-      className={
-        variant === "primary"
-          ? "cursor-pointer rounded-md border border-neutral-900 bg-neutral-900 px-4 py-2 text-white hover:bg-neutral-700 disabled:opacity-50"
-          : "cursor-pointer rounded-md border border-neutral-900 bg-white px-4 py-2 hover:bg-neutral-100 disabled:opacity-50"
-      }
+      className={`cursor-pointer rounded-md border px-4 py-2 disabled:opacity-50 ${buttonVariants[variant]}`}
     />
   );
 }
