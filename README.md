@@ -2,8 +2,6 @@
 
 Tracks how AI models talk about a brand and fact-checks their claims against the pages they come from.
 
-> Work in progress. This README grows with each phase; architecture, costs and limits come at the end.
-
 ## Run it
 
 Requires Docker.
@@ -12,14 +10,7 @@ Requires Docker.
 docker compose up --build
 ```
 
-Open http://localhost:3000. Compose starts Postgres and three services built from one image:
-
-| Service   | What it does                                                                |
-| --------- | --------------------------------------------------------------------------- |
-| `db`      | Postgres. Holds the app's tables and the pg-boss job queue.                 |
-| `migrate` | Applies our SQL migrations and pg-boss's schema, then exits.                |
-| `app`     | The Next.js web app. Writes data and enqueues jobs in one transaction.      |
-| `worker`  | Takes jobs from the queue and processes them. Scales separately from `app`. |
+Open http://localhost:3000.
 
 ## Develop
 
@@ -43,10 +34,12 @@ pnpm format:check && pnpm lint && pnpm typecheck
 pnpm test:e2e     # starts the docker compose stack, or reuses a running one
 ```
 
-## Layout
+## Decisions
 
-- `src/app/` is the Next.js layer: pages and server actions only. Nothing else may import Next.js or React (enforced by Oxlint).
-- `src/<feature>/` holds one feature's logic and its tables (`schema.ts`). `src/projects/` holds projects and their prompts. `src/ping/` and `e2e/queue.spec.ts` are temporary scaffolding that proves the queue path; real runs replace them.
-- Styles are Tailwind CSS classes in the components; shared building blocks (button, input, link) are small components in `src/app/components.tsx`.
-- `src/db/` is the database client and the migrate script; `src/queue.ts` sets up pg-boss; `src/worker.ts` is the worker entry point.
-- `e2e/` holds Playwright tests that run against the compose stack.
+- The job queue (pg-boss) lives in the same Postgres as the data, so a row and its job are written in one transaction and no outbox is needed. The cost: the queue shares the database's resources. A separate broker pays off once a second service needs the same events or the job load starts to slow the database.
+
+## Not done yet
+
+- No users or sign-in: anyone who can open the app can change every project.
+- Projects cannot be edited or deleted.
+- No competitors field yet. It comes with a use: counting how often the models name each competitor in the same answers.
