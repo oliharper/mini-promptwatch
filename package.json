@@ -1,0 +1,38 @@
+{
+  "name": "mini-promptwatch",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "dev:worker": "node --env-file-if-exists=.env --watch src/worker.ts",
+    "build": "next build",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --env-file-if-exists=.env src/db/migrate.ts",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test:e2e": "playwright test",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
+  },
+  "dependencies": {
+    "drizzle-orm": "0.45",
+    "next": "16",
+    "pg": "8",
+    "pg-boss": "12",
+    "react": "19",
+    "react-dom": "19"
+  },
+  "devDependencies": {
+    "@playwright/test": "1",
+    "@types/node": "26",
+    "@types/pg": "8",
+    "@types/react": "19",
+    "@types/react-dom": "19",
+    "drizzle-kit": "0.31",
+    "oxfmt": "0.80",
+    "oxlint": "1",
+    "oxlint-tsgolint": "7",
+    "typescript": "7"
+  },
+  "packageManager": "pnpm@12.21.0"
+}

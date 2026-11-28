@@ -1,0 +1,49 @@
+name: mini-promptwatch
+
+# Shared by the three services built from this repository.
+x-app: &app
+  build: .
+  image: mini-promptwatch
+  environment:
+    DATABASE_URL: postgres://promptwatch:promptwatch@db:5432/promptwatch
+
+services:
+  db:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_USER: promptwatch
+      POSTGRES_PASSWORD: promptwatch
+      POSTGRES_DB: promptwatch
+    ports:
+      - "5432:5432"
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username", "promptwatch"]
+      interval: 2s
+      retries: 15
+
+  migrate:
+    <<: *app
+    command: ["node", "src/db/migrate.ts"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    ports:
+      - "3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    <<: *app
+    command: ["node", "src/worker.ts"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db:
