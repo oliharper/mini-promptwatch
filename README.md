@@ -47,6 +47,6 @@ pnpm test:e2e     # starts the docker compose stack, or reuses a running one
 
 - `src/app/` is the Next.js layer: pages and server actions only. Nothing else may import Next.js or React (enforced by Oxlint).
 - `src/<feature>/` holds one feature's logic and its tables (`schema.ts`). `src/projects/` holds projects and their prompts. `src/ping/` and `e2e/queue.spec.ts` are temporary scaffolding that proves the queue path; real runs replace them.
-- Styles are Tailwind CSS classes in the components; shared building blocks (button, input, link) are small components in `src/app/components.tsx`.
+- Styles are Tailwind CSS classes in the components; shared building blocks (button, input, link) are small components in `src/app/components.tsx`. `lint/tailwind.js` enforces this with Oxlint: classes are written in `className` itself, and spacing uses whole steps of the Tailwind scale.
 - `src/db/` is the database client and the migrate script; `src/queue.ts` sets up pg-boss; `src/worker.ts` is the worker entry point.
 - `e2e/` holds Playwright tests that run against the compose stack.
