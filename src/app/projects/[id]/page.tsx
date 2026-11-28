@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getProject, listPrompts } from "../../../projects/projects.ts";
 import { addPromptAction, deletePromptAction, updatePromptAction } from "../actions.ts";
 import { PromptForm } from "./prompt-form.tsx";
+import { link } from "../../ui.ts";
 
 export default async function ProjectPage({ params }: PageProps<"/projects/[id]">) {
   const { id } = await params;
@@ -12,13 +13,17 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
 
   return (
     <main>
-      <Link href="/">All projects</Link>
-      <h1>{project.brandName}</h1>
-      <a href={project.websiteUrl}>{project.websiteUrl}</a>
+      <Link href="/" className={link}>
+        All projects
+      </Link>
+      <h1 className="mt-6 text-3xl font-bold">{project.brandName}</h1>
+      <a href={project.websiteUrl} className={link}>
+        {project.websiteUrl}
+      </a>
 
-      <h2>Prompts</h2>
-      <p>Questions a buyer would ask an AI model.</p>
-      <ol>
+      <h2 className="mt-8 text-xl font-bold">Prompts</h2>
+      <p className="mb-4 text-neutral-500">Questions a buyer would ask an AI model.</p>
+      <ol className="mb-4 grid gap-2">
         {prompts.map((prompt) => (
           <li key={prompt.id}>
             <PromptForm

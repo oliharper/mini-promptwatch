@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { button, error, input, secondaryButton } from "../../ui.ts";
 import type { FormState } from "../actions.ts";
 
 type Props = {
@@ -16,17 +17,31 @@ export function PromptForm({ label, submitLabel, action, deleteAction, text = ""
   const [state, formAction, pending] = useActionState(action, {});
 
   return (
-    <form action={formAction}>
-      <input name="text" aria-label={label} defaultValue={state.values?.text ?? text} />
-      <button type="submit" disabled={pending}>
+    <form action={formAction} className="flex flex-wrap gap-2">
+      <input
+        name="text"
+        aria-label={label}
+        defaultValue={state.values?.text ?? text}
+        className={input}
+      />
+      <button type="submit" disabled={pending} className={button}>
         {submitLabel}
       </button>
       {deleteAction && (
-        <button type="submit" formAction={deleteAction} disabled={pending}>
+        <button
+          type="submit"
+          formAction={deleteAction}
+          disabled={pending}
+          className={secondaryButton}
+        >
           Delete
         </button>
       )}
-      {state.errors?.text && <p role="alert">{state.errors.text[0]}</p>}
+      {state.errors?.text && (
+        <p role="alert" className={`${error} basis-full`}>
+          {state.errors.text[0]}
+        </p>
+      )}
     </form>
   );
 }
