@@ -1,0 +1,11 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/
+.env*
+!.env.example
+.DS_Store
+# Written by `next dev` for coding agents
+AGENTS.md

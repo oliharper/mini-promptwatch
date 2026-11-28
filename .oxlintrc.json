@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "react", "nextjs"],
+  "categories": { "correctness": "error" },
+  "env": { "builtin": true },
+  "overrides": [
+    {
+      "files": ["src/**"],
+      "excludeFiles": ["src/app/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["next", "next/*", "react", "react-dom"],
+                "message": "Only src/app depends on Next.js and React; feature logic stays framework-free."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
