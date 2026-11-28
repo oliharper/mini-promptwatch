@@ -15,8 +15,6 @@
     "format:check": "oxfmt --check"
   },
   "dependencies": {
-    "@stylexjs/stylex": "0.19",
-    "@stylexswc/nextjs-plugin": "0.20",
     "drizzle-orm": "0.45",
     "next": "16",
     "pg": "8",
@@ -27,7 +25,6 @@
   },
   "devDependencies": {
     "@playwright/test": "1",
-    "@stylexswc/postcss-plugin": "0.20",
     "@types/node": "26",
     "@types/pg": "8",
     "@types/react": "19",

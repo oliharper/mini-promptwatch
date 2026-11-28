@@ -47,6 +47,5 @@ pnpm test:e2e     # starts the docker compose stack, or reuses a running one
 
 - `src/app/` is the Next.js layer: pages and server actions only. Nothing else may import Next.js or React (enforced by Oxlint).
 - `src/<feature>/` holds one feature's logic and its tables (`schema.ts`). `src/projects/` holds projects and their prompts. `src/ping/` and `e2e/queue.spec.ts` are temporary scaffolding that proves the queue path; real runs replace them.
-- Styles use [StyleX](https://stylexjs.com) through a community Rust compiler that keeps Next.js on SWC (`next.config.ts`, `postcss.config.mjs`). Shared styles live in `src/app/ui.ts`.
 - `src/db/` is the database client and the migrate script; `src/queue.ts` sets up pg-boss; `src/worker.ts` is the worker entry point.
 - `e2e/` holds Playwright tests that run against the compose stack.
