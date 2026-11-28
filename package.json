@@ -20,7 +20,8 @@
     "pg": "8",
     "pg-boss": "12",
     "react": "19",
-    "react-dom": "19"
+    "react-dom": "19",
+    "zod": "4"
   },
   "devDependencies": {
     "@playwright/test": "1",
