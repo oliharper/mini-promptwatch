@@ -1,9 +1,8 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProject, listPrompts } from "../../../projects/projects.ts";
+import { TextLink } from "../../components.tsx";
 import { addPromptAction, deletePromptAction, updatePromptAction } from "../actions.ts";
 import { PromptForm } from "./prompt-form.tsx";
-import { link } from "../../ui.ts";
 
 export default async function ProjectPage({ params }: PageProps<"/projects/[id]">) {
   const { id } = await params;
@@ -13,13 +12,9 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
 
   return (
     <main>
-      <Link href="/" className={link}>
-        All projects
-      </Link>
+      <TextLink href="/">All projects</TextLink>
       <h1 className="mt-6 text-3xl font-bold">{project.brandName}</h1>
-      <a href={project.websiteUrl} className={link}>
-        {project.websiteUrl}
-      </a>
+      <TextLink href={project.websiteUrl}>{project.websiteUrl}</TextLink>
 
       <h2 className="mt-8 text-xl font-bold">Prompts</h2>
       <p className="mb-4 text-neutral-500">Questions a buyer would ask an AI model.</p>
