@@ -20,10 +20,12 @@
     "pg": "8",
     "pg-boss": "12",
     "react": "19",
-    "react-dom": "19"
+    "react-dom": "19",
+    "zod": "4"
   },
   "devDependencies": {
     "@playwright/test": "1",
+    "@tailwindcss/postcss": "4",
     "@types/node": "26",
     "@types/pg": "8",
     "@types/react": "19",
@@ -32,6 +34,7 @@
     "oxfmt": "0.80",
     "oxlint": "1",
     "oxlint-tsgolint": "7",
+    "tailwindcss": "4",
     "typescript": "7"
   },
   "packageManager": "pnpm@12.21.0"
