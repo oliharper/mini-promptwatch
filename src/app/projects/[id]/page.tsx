@@ -17,7 +17,6 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
   if (!project) notFound();
   const prompts = await listPrompts(id);
   const runs = await listRuns(id);
-  const inProgress = runs.some((run) => run.pending > 0);
 
   return (
     <main>
@@ -47,7 +46,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
         A run asks every question to {trackedModels.map((model) => model.name).join(" and ")}.
       </p>
       <form action={startRunAction.bind(null, id)}>
-        <Button type="submit" disabled={prompts.length === 0 || inProgress}>
+        <Button type="submit" disabled={prompts.length === 0}>
           Run prompts
         </Button>
       </form>

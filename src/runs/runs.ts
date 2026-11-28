@@ -1,6 +1,6 @@
 import { APICallError, generateText } from "ai";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
-import { fromDrizzle, type JobWithMetadata, type Queue } from "pg-boss";
+import { fromDrizzle, type Job, type JobWithMetadata, type Queue } from "pg-boss";
 import { db } from "../db/client.ts";
 import { projects, prompts } from "../projects/schema.ts";
 import { getSender } from "../queue.ts";
@@ -8,6 +8,8 @@ import { type ModelCall, trackedModels } from "./models.ts";
 import { answers, type Citation, runs } from "./schema.ts";
 
 export const ANSWER_QUEUE = "answer";
+// Answer jobs the queue gave up on: their retries ran out, or the worker died on the last one.
+export const FAILED_ANSWER_QUEUE = "answer-failed";
 
 // A job answers one prompt with one model, so a model that fails never holds up the others.
 // The queue retries an attempt twice, 30 s and then about 60 s later. A call with web search
@@ -17,6 +19,7 @@ export const answerQueueOptions = {
   retryDelay: 30,
   retryBackoff: true,
   expireInSeconds: 120,
+  deadLetter: FAILED_ANSWER_QUEUE,
 } satisfies Omit<Queue, "name">;
 
 export type AnswerJob = { answerId: string };
@@ -64,26 +67,34 @@ export async function startRun(projectId: string) {
   });
 }
 
-type AnswerAttempt = Pick<
-  JobWithMetadata<AnswerJob>,
-  "data" | "retryCount" | "retryLimit" | "signal"
->;
-
-// A failed attempt goes back to the queue for a retry. An error that a retry cannot fix
-// (a bad key, a spent budget, a rejected request) or a failed last attempt marks the
-// answer failed instead.
-export async function processAnswerJob(job: AnswerAttempt, modelFor: (id: string) => ModelCall) {
+// A thrown error fails the attempt, and the queue retries it. An error that a retry cannot
+// fix (a bad key, a spent budget, a rejected request) fails the answer at once instead.
+export async function processAnswerJob(
+  job: Pick<Job<AnswerJob>, "data" | "signal">,
+  modelFor: (id: string) => ModelCall,
+) {
   try {
     await answerPrompt(job.data.answerId, modelFor, job.signal);
   } catch (error) {
-    const permanent = APICallError.isInstance(error) && !error.isRetryable;
-    if (!permanent && job.retryCount < job.retryLimit) throw error;
-    console.error(error);
-    await db
-      .update(answers)
-      .set({ status: "failed", error: String(error) })
-      .where(eq(answers.id, job.data.answerId));
+    if (!APICallError.isInstance(error) || error.isRetryable) throw error;
+    await failAnswer(job.data.answerId, error.message);
   }
+}
+
+// Gets each job the queue gave up on, with the error of its last attempt as its source output.
+export async function processFailedAnswerJob(
+  job: Pick<JobWithMetadata<AnswerJob>, "data" | "sourceOutput">,
+) {
+  const lastError = job.sourceOutput as { message?: string } | null;
+  await failAnswer(job.data.answerId, lastError?.message);
+}
+
+// Only a pending answer can fail: one saved just before its job failed keeps its result.
+async function failAnswer(answerId: string, error: string | undefined) {
+  await db
+    .update(answers)
+    .set({ status: "failed", error })
+    .where(and(eq(answers.id, answerId), eq(answers.status, "pending")));
 }
 
 // A retry of an answer that is already saved does nothing.
@@ -144,7 +155,7 @@ async function resolveRedirect(url: string) {
   const response = await fetch(url, {
     redirect: "manual",
     signal: AbortSignal.timeout(10_000),
-  }).catch(() => undefined);
+  }).catch((error: unknown) => console.warn(error));
   return response?.headers.get("location") ?? url;
 }
 

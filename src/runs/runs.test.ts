@@ -13,9 +13,11 @@ import { fakeModel, type ModelCall } from "./models.ts";
 import {
   ANSWER_QUEUE,
   type AnswerJob,
+  FAILED_ANSWER_QUEUE,
   getRun,
   listRuns,
   processAnswerJob,
+  processFailedAnswerJob,
   startRun,
 } from "./runs.ts";
 
@@ -34,10 +36,12 @@ async function startedRun(projectId: string) {
   return runId;
 }
 
-// Takes every queued job, as the worker would, on its first attempt.
+// Takes every queued answer job, as the worker would, including retries before their delay.
+// The tests run one after another and each one takes all of its jobs, so the queue only ever
+// holds the jobs of the current test.
 async function takeJobs() {
   const boss = await getSender();
-  return boss.fetch<AnswerJob>(ANSWER_QUEUE, { batchSize: 100, includeMetadata: true });
+  return boss.fetch<AnswerJob>(ANSWER_QUEUE, { batchSize: 100, ignoreStartAfter: true });
 }
 
 async function work(modelFor: (id: string) => ModelCall) {
@@ -80,12 +84,7 @@ test("a run asks every prompt to every tracked model and stores the answers", as
     { promptText: "Acme pricing?", model: GEMINI, status: "pending" },
   ]);
 
-  const jobs = await takeJobs();
-  expect(jobs.map((job) => job.data.answerId).toSorted()).toEqual(
-    pending?.answers.map((answer) => answer.id).toSorted(),
-  );
-  const modelFor = answeredWith({ text: "Acme is great.", sources: ["https://acme.example/"] });
-  for (const job of jobs) await processAnswerJob(job, modelFor);
+  await work(answeredWith({ text: "Acme is great.", sources: ["https://acme.example/"] }));
 
   const done = await getRun(projectId, runId);
   for (const answer of done?.answers ?? []) {
@@ -157,19 +156,34 @@ test("a model that fails for good is marked failed at once, and the other model 
   ]);
 });
 
-test("a passing failure is retried, and fails the answer only on the last attempt", async () => {
+test("a passing failure is retried twice, then fails the answer with the last error", async () => {
   const projectId = await projectWithPrompts("Best CRM?");
   const runId = await startedRun(projectId);
   const overloaded = failingWith(apiError(503));
+  const boss = await getSender();
+  const statuses = async () =>
+    (await getRun(projectId, runId))?.answers.map((answer) => answer.status);
 
-  for (const job of await takeJobs()) {
-    // Throwing hands the job back to the queue for a retry.
-    await expect(processAnswerJob(job, overloaded)).rejects.toThrow("HTTP 503");
-    await processAnswerJob({ ...job, retryCount: job.retryLimit }, overloaded);
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const jobs = await takeJobs();
+    expect(jobs).toHaveLength(2);
+    for (const job of jobs) {
+      await expect(processAnswerJob(job, overloaded)).rejects.toThrow("HTTP 503");
+      // What the worker's queue does with a thrown error: retry the job, or give up on it.
+      await boss.fail(ANSWER_QUEUE, job.id, { message: "HTTP 503" });
+    }
+    expect(await statuses()).toEqual(["pending", "pending"]);
   }
 
-  const run = await getRun(projectId, runId);
-  expect(run?.answers.map((answer) => answer.status)).toEqual(["failed", "failed"]);
+  const gaveUp = await boss.fetch<AnswerJob>(FAILED_ANSWER_QUEUE, {
+    batchSize: 100,
+    includeMetadata: true,
+  });
+  for (const job of gaveUp) await processFailedAnswerJob(job);
+  expect((await getRun(projectId, runId))?.answers).toMatchObject([
+    { status: "failed", error: "HTTP 503" },
+    { status: "failed", error: "HTTP 503" },
+  ]);
 });
 
 test("a click while a run is in progress opens that run; a later click starts a new one", async () => {
@@ -185,6 +199,7 @@ test("a click while a run is in progress opens that run; a later click starts a 
     { id: second, pending: 2 },
     { id: first, done: 2 },
   ]);
+  // Leaves the queue empty for the next test.
   await work(answeredWith({ text: "Acme is great." }));
 });
 
