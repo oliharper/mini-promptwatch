@@ -1,4 +1,11 @@
-import { type ConstructorOptions, type JobWithMetadata, PgBoss, type Queue } from "pg-boss";
+import {
+  type ConstructorOptions,
+  type Job,
+  type JobWithMetadata,
+  PgBoss,
+  type Queue,
+} from "pg-boss";
+import { z } from "zod";
 
 export function newBoss(options: ConstructorOptions = {}) {
   return new PgBoss({ connectionString: process.env.DATABASE_URL, ...options });
@@ -25,6 +32,12 @@ export function isPermanent(error: unknown): error is Error {
   return error instanceof Error && "isRetryable" in error && !error.isRetryable;
 }
 
-export function lastError(job: Pick<JobWithMetadata, "sourceOutput">) {
-  return (job.sourceOutput as { message?: string } | null)?.message;
+export type QueuedJob<Data> = Pick<Job<Data>, "data" | "signal">;
+
+export type DeadJob<Data> = Pick<JobWithMetadata<Data>, "data" | "sourceOutput">;
+
+const failure = z.object({ message: z.string() });
+
+export function lastError(job: DeadJob<unknown>) {
+  return failure.safeParse(job.sourceOutput).data?.message;
 }

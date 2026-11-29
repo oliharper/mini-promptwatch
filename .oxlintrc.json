@@ -1,9 +1,14 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "unicorn", "oxc", "import", "react", "nextjs"],
-  "jsPlugins": ["./lint/tailwind.js"],
+  "jsPlugins": ["./lint/tailwind.js", "./lint/types.js"],
   "categories": { "correctness": "error" },
-  "rules": { "import/no-relative-parent-imports": "error" },
+  "rules": {
+    "import/no-relative-parent-imports": "error",
+    "types/no-cast": "error",
+    "types/no-any": "error",
+    "types/owner-exports-type": "error"
+  },
   "env": { "builtin": true },
   "overrides": [
     {

@@ -1,10 +1,19 @@
 import { Defuddle } from "defuddle/node";
 import { parseHTML } from "linkedom";
+import { z } from "zod";
 
-export type PageResult = { finalUrl: string } & (
-  | { status: "read"; title: string | null; published: string | null; text: string }
-  | { status: "failed"; error: string }
-);
+export const pageResult = z.discriminatedUnion("status", [
+  z.object({
+    finalUrl: z.string(),
+    status: z.literal("read"),
+    title: z.string().nullable(),
+    published: z.string().nullable(),
+    text: z.string(),
+  }),
+  z.object({ finalUrl: z.string(), status: z.literal("failed"), error: z.string() }),
+]);
+
+export type PageResult = z.infer<typeof pageResult>;
 
 const headers = {
   "user-agent":
@@ -61,6 +70,8 @@ const BLOCKS = new Set(
   ),
 );
 
+const isElement = (node: Node): node is Element => node.nodeType === node.ELEMENT_NODE;
+
 function blockLines(root: Element) {
   const lines: string[] = [];
   let line = "";
@@ -73,16 +84,15 @@ function blockLines(root: Element) {
       line += node.textContent;
       return;
     }
-    if (node.nodeType !== node.ELEMENT_NODE) return;
-    const element = node as Element;
-    if (element.tagName === "TR") {
+    if (!isElement(node)) return;
+    if (node.tagName === "TR") {
       endLine();
-      lines.push([...element.children].map((cell) => squash(cell.textContent)).join(" | "));
+      lines.push([...node.children].map((cell) => squash(cell.textContent)).join(" | "));
       return;
     }
-    const isBlock = BLOCKS.has(element.tagName);
+    const isBlock = BLOCKS.has(node.tagName);
     if (isBlock) endLine();
-    for (const child of element.childNodes) visit(child);
+    for (const child of node.childNodes) visit(child);
     if (isBlock) endLine();
   };
   visit(root);

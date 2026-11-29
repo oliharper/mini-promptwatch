@@ -3,6 +3,7 @@
 - Write code that explains itself through names and structure. Add no comments that describe code or restate a decision. A comment is only for a quirk the code cannot be changed to make obvious.
 - Record decisions and trade-offs in [docs/decisions.md](docs/decisions.md), once. Not in comments, and not in README prose that restates the code.
 - Write Tailwind classes in the file that renders them. Share a look as a component, not as a class string. Use whole steps of the scale only. `lint/tailwind.js` enforces both.
+- Take types from where the data is defined: Drizzle schema, Zod schema, or a type the owning module exports next to its function. No `as`, `!` or `any`: parse outside data with Zod, prove a type with a type guard. `lint/types.js` enforces it.
 - Catch an error only where it can be handled. No defensive try/catch.
 - Keep feature logic in `src/<feature>/` free of Next.js and React imports. Oxlint enforces it.
 - Import a file from another folder as `#<folder>/<file>.ts` (the `imports` field in `package.json`). Only a file in the same folder is imported as `./<file>.ts`. Oxlint rejects `../`.

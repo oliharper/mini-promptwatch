@@ -2,7 +2,7 @@ import { anthropic } from "@ai-sdk/anthropic";
 import { google } from "@ai-sdk/google";
 import { openai } from "@ai-sdk/openai";
 import type { generateText } from "ai";
-import { MockLanguageModelV4 } from "ai/test";
+import { type FakeAnswer, fakeModel, type Mode } from "#models.ts";
 import savedAnswers from "./fake-answers.json" with { type: "json" };
 
 export const trackedModels = [
@@ -10,8 +10,9 @@ export const trackedModels = [
   { id: "google/gemini-4-hydrogen", name: "Gemini 4 Hydrogen" },
 ];
 
-export const MODES = ["fake", "claude", "live"] as const;
-export type Mode = (typeof MODES)[number];
+export function modelName(id: string) {
+  return trackedModels.find((model) => model.id === id)?.name ?? id;
+}
 
 export type ModelCall = Pick<
   Parameters<typeof generateText>[0],
@@ -52,30 +53,4 @@ export function modelFor(id: string, mode: Mode): ModelCall {
   throw new Error(`Unknown tracked model: ${id}`);
 }
 
-type FakeAnswer = { text: string; sources?: string[]; citations?: string[] };
-
 const fakeAnswers: Record<string, FakeAnswer> = savedAnswers;
-
-export function fakeModel({ text, sources = [], citations = [] }: FakeAnswer) {
-  const source = (url: string) => ({
-    type: "source" as const,
-    sourceType: "url" as const,
-    id: url,
-    url,
-  });
-  return new MockLanguageModelV4({
-    modelId: "fake",
-    doGenerate: {
-      content: [
-        { type: "text", text, citations: citations.map((url) => ({ source: source(url) })) },
-        ...sources.map(source),
-      ],
-      finishReason: { unified: "stop", raw: undefined },
-      usage: {
-        inputTokens: { total: 0, noCache: 0, cacheRead: undefined, cacheWrite: undefined },
-        outputTokens: { total: 0, text: 0, reasoning: undefined },
-      },
-      warnings: [],
-    },
-  });
-}

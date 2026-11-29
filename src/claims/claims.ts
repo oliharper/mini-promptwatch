@@ -1,10 +1,10 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import { fromDrizzle, type Job, type JobWithMetadata } from "pg-boss";
+import { fromDrizzle } from "pg-boss";
 import { db, type Transaction } from "#db/client.ts";
 import { isNamed } from "#mentions/mentions.ts";
 import { queuePicking } from "#sources/sources.ts";
 import { projects } from "#projects/schema.ts";
-import { getSender, isPermanent, lastError } from "#queue.ts";
+import { type DeadJob, getSender, isPermanent, lastError, type QueuedJob } from "#queue.ts";
 import { trackedModels } from "#runs/models.ts";
 import { answers, runs } from "#runs/schema.ts";
 import type { Extract, FoundClaim, Group } from "./models.ts";
@@ -36,10 +36,7 @@ export async function queueGroupingIfLast(tx: Transaction, runId: string) {
   await boss.send(GROUP_QUEUE, { runId } satisfies GroupJob, { db: fromDrizzle(tx, sql) });
 }
 
-export async function processExtractJob(
-  job: Pick<Job<ExtractJob>, "data" | "signal">,
-  extract: Extract,
-) {
+export async function processExtractJob(job: QueuedJob<ExtractJob>, extract: Extract) {
   try {
     await extractClaims(job.data.answerId, extract, job.signal);
   } catch (error) {
@@ -51,9 +48,7 @@ export async function processExtractJob(
   }
 }
 
-export async function processFailedExtractJob(
-  job: Pick<JobWithMetadata<ExtractJob>, "data" | "sourceOutput">,
-) {
+export async function processFailedExtractJob(job: DeadJob<ExtractJob>) {
   await finishExtraction(job.data.answerId, {
     claimsStatus: "failed",
     claimsError: lastError(job),
@@ -126,7 +121,7 @@ async function finishExtraction(
   });
 }
 
-export async function processGroupJob(job: Pick<Job<GroupJob>, "data" | "signal">, group: Group) {
+export async function processGroupJob(job: QueuedJob<GroupJob>, group: Group) {
   try {
     await groupClaims(job.data.runId, group, job.signal);
   } catch (error) {
@@ -135,9 +130,7 @@ export async function processGroupJob(job: Pick<Job<GroupJob>, "data" | "signal"
   }
 }
 
-export async function processFailedGroupJob(
-  job: Pick<JobWithMetadata<GroupJob>, "data" | "sourceOutput">,
-) {
+export async function processFailedGroupJob(job: DeadJob<GroupJob>) {
   await failGrouping(job.data.runId, lastError(job));
 }
 
@@ -228,7 +221,7 @@ export async function getClaims(runId: string) {
   }));
 }
 
-type RunClaim = Awaited<ReturnType<typeof getClaims>>[number];
+export type RunClaim = Awaited<ReturnType<typeof getClaims>>[number];
 type Answer = Pick<typeof answers.$inferSelect, "trackedModel" | "claimsStatus">;
 
 export function countClaims(runClaims: RunClaim[], runAnswers: Answer[]) {

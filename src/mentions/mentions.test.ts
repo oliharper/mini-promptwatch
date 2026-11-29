@@ -31,16 +31,17 @@ test("a name that appears only in links does not match", () => {
 });
 
 test("visibility counts per model only the answers received, not failed or waiting ones", () => {
-  const runAnswers: Parameters<typeof visibility>[0] = [
-    { trackedModel: GPT, status: "done", text: "Use Acme." },
-    { trackedModel: GPT, status: "done", text: "Use Other." },
-    { trackedModel: GPT, status: "failed", text: null },
-    { trackedModel: GEMINI, status: "done", text: "Use Acme Labs or Rival." },
-    { trackedModel: GEMINI, status: "pending", text: null },
-  ];
-
   expect(
-    visibility(runAnswers, [{ name: "Acme Labs", otherNames: ["Acme"] }, { name: "Rival" }]),
+    visibility(
+      [
+        { trackedModel: GPT, status: "done", text: "Use Acme." },
+        { trackedModel: GPT, status: "done", text: "Use Other." },
+        { trackedModel: GPT, status: "failed", text: null },
+        { trackedModel: GEMINI, status: "done", text: "Use Acme Labs or Rival." },
+        { trackedModel: GEMINI, status: "pending", text: null },
+      ],
+      [{ name: "Acme Labs", otherNames: ["Acme"] }, { name: "Rival" }],
+    ),
   ).toEqual([
     {
       name: "Acme Labs",

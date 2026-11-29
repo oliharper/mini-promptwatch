@@ -1,13 +1,13 @@
 import { and, asc, eq, sql } from "drizzle-orm";
-import { fromDrizzle, type Job, type JobWithMetadata } from "pg-boss";
+import { fromDrizzle } from "pg-boss";
 import { claimMentions, claims } from "#claims/schema.ts";
 import { db, type Transaction } from "#db/client.ts";
 import { projects } from "#projects/schema.ts";
-import { getSender, isPermanent, lastError } from "#queue.ts";
+import { type DeadJob, getSender, isPermanent, lastError, type QueuedJob } from "#queue.ts";
 import { answers, runs } from "#runs/schema.ts";
 import type { FindCandidates, PickSources, Read } from "./models.ts";
 import { sources } from "./schema.ts";
-import { normalizeUrl } from "./site.ts";
+import { isOnSite, normalizeUrl } from "./site.ts";
 
 export const PICK_QUEUE = "pick-sources";
 export const FAILED_PICK_QUEUE = "pick-sources-failed";
@@ -25,7 +25,7 @@ export async function queuePicking(tx: Transaction, runId: string) {
 }
 
 export async function processPickJob(
-  job: Pick<Job<PickJob>, "data" | "signal">,
+  job: QueuedJob<PickJob>,
   steps: { find: FindCandidates; pick: PickSources },
 ) {
   try {
@@ -36,9 +36,7 @@ export async function processPickJob(
   }
 }
 
-export async function processFailedPickJob(
-  job: Pick<JobWithMetadata<PickJob>, "data" | "sourceOutput">,
-) {
+export async function processFailedPickJob(job: DeadJob<PickJob>) {
   await failPicking(job.data.runId, lastError(job));
 }
 
@@ -117,15 +115,13 @@ async function citedUrls(runId: string) {
   return [...new Set(urls)];
 }
 
-export async function processReadJob(job: Pick<Job<ReadJob>, "data" | "signal">, read: Read) {
+export async function processReadJob(job: QueuedJob<ReadJob>, read: Read) {
   const [source] = await db.select().from(sources).where(eq(sources.id, job.data.sourceId));
   if (source.status !== "pending") return;
   await finishReading(source.id, await read(source.url, job.signal));
 }
 
-export async function processFailedReadJob(
-  job: Pick<JobWithMetadata<ReadJob>, "data" | "sourceOutput">,
-) {
+export async function processFailedReadJob(job: DeadJob<ReadJob>) {
   await finishReading(job.data.sourceId, { status: "failed", error: lastError(job) });
 }
 
@@ -141,8 +137,8 @@ async function finishReading(sourceId: string, result: Reading) {
     .where(and(eq(sources.id, sourceId), eq(sources.status, "pending")));
 }
 
-export function getSources(runId: string) {
-  return db
+export async function getSources(runId: string) {
+  const rows = await db
     .select({
       id: sources.id,
       url: sources.url,
@@ -152,8 +148,17 @@ export function getSources(runId: string) {
       error: sources.error,
       title: sources.title,
       published: sources.published,
+      website: projects.websiteUrl,
     })
     .from(sources)
+    .innerJoin(runs, eq(runs.id, sources.runId))
+    .innerJoin(projects, eq(projects.id, runs.projectId))
     .where(eq(sources.runId, runId))
     .orderBy(asc(sources.id));
+  return rows.map(({ website, ...source }) => {
+    const address = source.finalUrl ?? source.url;
+    return { ...source, address, onBrandSite: isOnSite(address, website) };
+  });
 }
+
+export type Source = Awaited<ReturnType<typeof getSources>>[number];
