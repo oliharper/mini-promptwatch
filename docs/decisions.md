@@ -93,8 +93,8 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 ## A claim is a fact the brand's own site can decide
 
 - **Chose:** a claim is a fact about the brand that its own website could confirm or refute: what it offers, what it costs, what it includes, where and how it is available, facts about the company. The instructions name no kind of business, so the same text works for software, hardware or services; their examples use a brand with a few products. Each claim holds one fact, because it gets one verdict and a claim with two facts can be half right ("the standing desk costs €489 and comes in four colours" is two claims, and a list of three items is three) and keeps a condition only when the fact is wrong without it, such as the plan or the billing period, so qualifiers do not multiply claims. A fact counts wherever the answer states it, also inside reasoning or a table; a fact the answer only implies is left out. The quote is the shortest passage that states the fact.
-- **Turned down:** opinions ("best for small teams"), rankings and comparisons, claims about competitors, advice. The brand's pages cannot decide them, so they would only ever be inconclusive. Quoting the whole sentence or list item: easier to read, but the same long passage is copied for every claim in it, which doubled the cost of an extraction. Giving only the reason for one fact per claim, without the rule and its examples: Claude Sonnet then kept about one claim in six as a list. With the reason next to the rule and examples it was about one in twenty.
-- **Costs:** a comparison a buyer reads ("cheaper than Otterly") is not checked; only the fact about the brand inside it is kept. Quotes are sometimes cut mid-phrase ("**$245/month** (Pro").
+- **Turned down:** opinions ("best for small teams"), rankings and comparisons, claims about competitors, advice. The brand's pages cannot decide them, so they would only ever be inconclusive. Quoting the whole sentence or list item: easier to read, but the same long passage is copied for every claim in it, which doubled the cost of an extraction. Giving only the reason for one fact per claim, without the rule and its examples: Claude Sonnet then kept about one claim in six as a list. With the reason next to the rule and examples it was about one in twenty. A rule that keeps a statement about a whole set as one claim ("the self-serve plans don't include API access" instead of one claim per plan): tried twice, it brought lists back ("tracks visibility, position and sentiment") and once made up a claim about all plans that the answer did not state.
+- **Costs:** a comparison a buyer reads ("cheaper than Otterly") is not checked; only the fact about the brand inside it is kept. Quotes are sometimes cut mid-phrase ("**$245/month** (Pro"). A statement about several plans at once sometimes becomes one claim per plan, up to six rows for "the self-serve tiers don't include API or MCP access".
 
 ## A claim the answer is unsure of is kept and marked
 
@@ -134,20 +134,26 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 ## Fake claims are saved real ones
 
-- **Chose:** in fake mode the extraction returns the claims Claude Sonnet found in the saved fake answers for the brand Peec AI (`src/claims/fake-claims.json`), and the grouping puts claims with the same wording together. The code checks still run on them.
+- **Chose:** in fake mode the extraction returns the claims Claude Haiku found in the saved fake answers for the brand Peec AI (`src/claims/fake-claims.json`), and the grouping puts claims with the same wording together. The code checks still run on them.
 - **Costs:** fake mode shows claims only for a project whose brand is Peec AI, and it never groups claims of different models.
 
-## Claims are read by Claude Sonnet 5.5
+## Claims are read by Claude Haiku 5.5
 
-- **Chose:** Claude Sonnet 5.5 at medium effort for both the extraction and the grouping (`claimsModel` in `src/claims/models.ts`). Of two models that both do the job, the cheaper one wins.
-- **Turned down:** Claude Opus 5.5 at medium effort. Both were compared on the same five answers: the two saved fake answers, two Claude Haiku answers to "How much does Peec AI cost and what does each plan include?" and one Claude Haiku answer about Jackery power stations. With the final instructions both split lists, keep only the conditions that matter, mark the same facts unsure, leave out the competitor and group the same claims together. Opus splits lists more reliably: in three repeats on the saved Gemini answer Sonnet left 2 of about 16 claims holding two facts ("capped at 3 AI models, with additional models costing extra"), Opus none.
+- **Chose:** Claude Haiku 5.5 at medium effort for both the extraction and the grouping (`claimsModel` in `src/claims/models.ts`), with "Think the problem through before you answer." at the end of both instructions. Haiku thinks before it answers at medium and low effort; in a small check it left fewer lists unsplit with the line than without it. The two prompts are 1,800 to 3,300 tokens, well under the 100,000 above which Haiku costs five times more.
+- **Turned down:**
+  - Claude Sonnet 5.5 at medium effort, the first choice. It does not think on extraction, even with the line, explicit adaptive thinking or high effort, and costs about ten times more. Checked one request at a time on the saved Gemini answer and on a Claude Haiku answer to "How much does Peec AI cost and what does each plan include?":
 
-  |                     | Sonnet 5.5 | Opus 5.5 |
-  | ------------------- | ---------- | -------- |
-  | Cost per answer     | ~$0.017    | ~$0.033  |
-  | Grouping of a run   | ~$0.008    | ~$0.035  |
-  | Dropped by the code | 0          | 0        |
-  | Seconds per answer  | 4–19       | 5–30     |
+    |                          | Haiku 5.5                | Sonnet 5.5         |
+    | ------------------------ | ------------------------ | ------------------ |
+    | Claims holding two facts | 0, 1, 0 of ~16; 1 of ~45 | 1 of ~18; 2 of ~42 |
+    | Cost per answer          | ~$0.002–0.003            | ~$0.016–0.019      |
+    | Grouping of 79 claims    | $0.001                   | $0.015             |
+    | Seconds per answer       | 10–24                    | 4–19               |
 
-- **Costs:** about 1 claim in 20 still holds two facts, more on answers full of lists, and such a claim will get a less clean verdict. About $0.23 for the claims of a 6-prompt run, instead of $0.43, next to about $1 for the answers.
-- **Revisit when:** claims that hold two facts give wrong verdicts once claims are checked against the site, or the eval set measures both on labelled answers; switching is one line.
+    On the same 79 claims both made the same 56 groups.
+
+  - Haiku at low effort: it still thinks and gave the same quality on two answers, for about 10% less; medium has more checked runs.
+  - A third step that merges claims about several plans into one: it would cost little, but the per-plan claims are what show a conflict ("Pro has no API access" in one answer, "Pro includes API access" in another), and it adds a queue and a job.
+  - Prompt caching: the instructions are long enough to cache (over 512 tokens), but input is a small part of the cost, so it would save about $0.001 a run.
+- **Costs:** about 1 claim in 30 still holds two facts, more on answers full of lists; Haiku sometimes marks claims unsure because the whole answer hedges ("I could only search third-party reviews"). About $0.03 for the claims of a 6-prompt run, next to about $1 for the answers.
+- **Revisit when:** claims that hold two facts give wrong verdicts once claims are checked against the site; switching to Sonnet is one line. Checking claims against the site reads the same page for many claims: cache the page or check its claims in one request, and keep each prompt under 100,000 tokens.
