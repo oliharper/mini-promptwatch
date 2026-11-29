@@ -19,7 +19,7 @@ test("a run answers every prompt with both models, and running again keeps the f
   for (const model of ["GPT-6.2 Sol", "Gemini 4 Hydrogen"]) {
     const answer = page.getByRole("article", { name: model });
     await expect(answer.getByText("Answered by fake")).toBeVisible();
-    await expect(answer.getByRole("link", { name: "https://example.com/" })).toBeVisible();
+    await expect(answer.getByRole("link", { name: /peec/ }).first()).toBeVisible();
   }
 
   await page.getByRole("link", { name: "Back to the project" }).click();

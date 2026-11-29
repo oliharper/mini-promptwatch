@@ -3,6 +3,7 @@ import { google } from "@ai-sdk/google";
 import { openai } from "@ai-sdk/openai";
 import type { generateText } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
+import savedAnswers from "./fake-answers.json" with { type: "json" };
 
 export const trackedModels = [
   { id: "openai/gpt-6.2-sol", name: "GPT-6.2 Sol" },
@@ -21,13 +22,7 @@ const MAX_SEARCHES = 2;
 
 export function modelFor(id: string, mode: Mode): ModelCall {
   if (mode === "fake") {
-    return {
-      model: fakeModel({
-        text: "This is a fake answer. Set MODELS=claude or MODELS=live for real ones.",
-        sources: ["https://example.com/"],
-      }),
-      citedIn: "sources",
-    };
+    return { model: fakeModel(fakeAnswers[id]), citedIn: "sources" };
   }
   if (mode === "claude") {
     return {
@@ -58,6 +53,8 @@ export function modelFor(id: string, mode: Mode): ModelCall {
 }
 
 type FakeAnswer = { text: string; sources?: string[]; citations?: string[] };
+
+const fakeAnswers: Record<string, FakeAnswer> = savedAnswers;
 
 export function fakeModel({ text, sources = [], citations = [] }: FakeAnswer) {
   const source = (url: string) => ({

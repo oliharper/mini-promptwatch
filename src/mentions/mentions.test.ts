@@ -1,0 +1,52 @@
+import { expect, test } from "vitest";
+import { isNamed, visibility } from "./mentions.ts";
+
+const GPT = "openai/gpt-6.2-sol";
+const GEMINI = "google/gemini-4-hydrogen";
+
+test("a name matches in any case and with any single separator between its parts", () => {
+  for (const text of ["Try OtterlyAI.", "Try Otterly.AI.", "Try otterly ai.", "Try Otterly-AI."]) {
+    expect(isNamed(text, "Otterly.AI")).toBe(true);
+  }
+  expect(isNamed("Profound’s pricing is custom.", "Profound")).toBe(true);
+});
+
+test("a name inside a longer word does not match", () => {
+  expect(isNamed("Promptwatcher is a different tool.", "Promptwatch")).toBe(false);
+  expect(isNamed("Use Otterly for this.", "Otterly.AI")).toBe(false);
+});
+
+test("a name that appears only in links does not match", () => {
+  expect(isNamed("See ([peec.ai](https://peec.ai/pricing)).", "Peec AI")).toBe(false);
+  expect(isNamed("See https://otterly.ai/blog/promptwatch-alternatives", "Promptwatch")).toBe(
+    false,
+  );
+  expect(isNamed("Peec AI ([peec.ai](https://peec.ai/pricing))", "Peec AI")).toBe(true);
+});
+
+test("visibility counts per model only the answers received, not failed or waiting ones", () => {
+  const runAnswers: Parameters<typeof visibility>[0] = [
+    { trackedModel: GPT, status: "done", text: "Use Acme." },
+    { trackedModel: GPT, status: "done", text: "Use Other." },
+    { trackedModel: GPT, status: "failed", text: null },
+    { trackedModel: GEMINI, status: "done", text: "Use Acme or Rival." },
+    { trackedModel: GEMINI, status: "pending", text: null },
+  ];
+
+  expect(visibility(runAnswers, ["Acme", "Rival"])).toEqual([
+    {
+      name: "Acme",
+      perModel: [
+        { named: 1, answered: 2 },
+        { named: 1, answered: 1 },
+      ],
+    },
+    {
+      name: "Rival",
+      perModel: [
+        { named: 0, answered: 2 },
+        { named: 1, answered: 1 },
+      ],
+    },
+  ]);
+});

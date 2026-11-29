@@ -23,7 +23,7 @@ test("a project is created and its prompts are added, edited and deleted", async
   const questions = page.getByLabel("Question", { exact: true });
   await expect(questions).toHaveCount(2);
   await questions.nth(1).fill("What does Acme cost per month?");
-  await page.getByRole("button", { name: "Save" }).nth(1).click();
+  await page.getByRole("listitem").nth(1).getByRole("button", { name: "Save" }).click();
   await page.getByRole("button", { name: "Delete" }).nth(0).click();
   await expect(questions).toHaveCount(1);
 
@@ -38,14 +38,18 @@ test("a project is created and its prompts are added, edited and deleted", async
 test("invalid input is rejected with a message and the typed values stay", async ({ page }) => {
   await page.goto("/projects/new");
   await page.getByLabel("Website").fill("not a website");
+  const tooMany = Array.from({ length: 11 }, (_, index) => `Rival ${index}`).join(", ");
+  await page.getByLabel("Competitors").fill(tooMany);
   await page.getByRole("button", { name: "Create project" }).click();
 
   await expect(page.getByText("Enter the brand name")).toBeVisible();
   await expect(page.getByText("Enter a website address")).toBeVisible();
+  await expect(page.getByText("Enter at most 10 competitors")).toBeVisible();
   await expect(page.getByLabel("Website")).toHaveValue("not a website");
 
   await page.getByLabel("Brand name").fill(uniqueBrand());
   await page.getByLabel("Website").fill("acme.example");
+  await page.getByLabel("Competitors").fill("");
   await page.getByRole("button", { name: "Create project" }).click();
   await page.getByRole("button", { name: "Add" }).click();
 

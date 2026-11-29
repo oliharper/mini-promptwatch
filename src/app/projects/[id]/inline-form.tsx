@@ -5,19 +5,21 @@ import { Button, Input } from "../../components.tsx";
 import type { FormState } from "../actions.ts";
 
 type Props = {
+  name: string;
   label: string;
   submitLabel: string;
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   deleteAction?: () => Promise<void>;
-  text?: string;
+  value?: string;
 };
 
-export function PromptForm({ label, submitLabel, action, deleteAction, text = "" }: Props) {
+export function InlineForm({ name, label, submitLabel, action, deleteAction, value = "" }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
+  const error = state.errors?.[name]?.[0];
 
   return (
     <form action={formAction} className="flex flex-wrap gap-2">
-      <Input name="text" aria-label={label} defaultValue={state.values?.text ?? text} />
+      <Input name={name} aria-label={label} defaultValue={state.values?.[name] ?? value} />
       <Button type="submit" disabled={pending}>
         {submitLabel}
       </Button>
@@ -26,9 +28,9 @@ export function PromptForm({ label, submitLabel, action, deleteAction, text = ""
           Delete
         </Button>
       )}
-      {state.errors?.text && (
+      {error && (
         <p role="alert" className="basis-full text-red-700">
-          {state.errors.text[0]}
+          {error}
         </p>
       )}
     </form>

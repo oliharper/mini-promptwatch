@@ -25,7 +25,11 @@ const GPT = "openai/gpt-6.2-sol";
 const GEMINI = "google/gemini-4-hydrogen";
 
 async function projectWithPrompts(...texts: string[]) {
-  const projectId = await createProject({ brandName: "Acme", websiteUrl: "https://acme.example" });
+  const projectId = await createProject({
+    brandName: "Acme",
+    websiteUrl: "https://acme.example",
+    competitors: [],
+  });
   for (const text of texts) await addPrompt(projectId, { text });
   return projectId;
 }

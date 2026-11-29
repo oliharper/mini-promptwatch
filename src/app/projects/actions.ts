@@ -5,10 +5,12 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import {
   addPrompt,
+  competitorsInput,
   createProject,
   deletePrompt,
   projectInput,
   promptInput,
+  updateCompetitors,
   updatePrompt,
 } from "../../projects/projects.ts";
 import { startRun } from "../../runs/runs.ts";
@@ -33,6 +35,20 @@ export async function createProjectAction(
 
   const id = await createProject(parsed.data);
   redirect(`/projects/${id}`);
+}
+
+export async function updateCompetitorsAction(
+  projectId: string,
+  _state: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const values = formValues(formData);
+  const parsed = competitorsInput.safeParse(values);
+  if (!parsed.success) return { values, errors: z.flattenError(parsed.error).fieldErrors };
+
+  await updateCompetitors(projectId, parsed.data);
+  refresh();
+  return {};
 }
 
 export async function addPromptAction(

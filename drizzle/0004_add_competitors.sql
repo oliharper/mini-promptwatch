@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "competitors" text[] DEFAULT '{}' NOT NULL;
