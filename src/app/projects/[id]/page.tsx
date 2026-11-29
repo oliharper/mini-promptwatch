@@ -8,6 +8,7 @@ import {
   deletePromptAction,
   startRunAction,
   updateCompetitorsAction,
+  updateOtherNamesAction,
   updatePromptAction,
 } from "../actions.ts";
 import { InlineForm } from "./inline-form.tsx";
@@ -24,6 +25,18 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
       <TextLink href="/">All projects</TextLink>
       <h1 className="mt-6 text-3xl font-bold">{project.brandName}</h1>
       <TextLink href={project.websiteUrl}>{project.websiteUrl}</TextLink>
+
+      <h2 className="mt-8 text-xl font-bold">Other names</h2>
+      <p className="mb-4 text-neutral-500">
+        Other names the models may use for {project.brandName}, separated by commas.
+      </p>
+      <InlineForm
+        name="otherNames"
+        label="Other names"
+        submitLabel="Save"
+        value={project.otherNames.join(", ")}
+        action={updateOtherNamesAction.bind(null, id)}
+      />
 
       <h2 className="mt-8 text-xl font-bold">Competitors</h2>
       <p className="mb-4 text-neutral-500">Brands to compare with, separated by commas.</p>

@@ -52,5 +52,4 @@ See [docs/decisions.md](docs/decisions.md).
 ## Not done yet
 
 - No users or sign-in: anyone who can open the app can change every project.
-- Projects cannot be edited or deleted.
-- No competitors field yet. It comes with a use: counting how often the models name each competitor in the same answers.
+- Projects cannot be deleted, and their brand name and website cannot be changed.

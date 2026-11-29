@@ -7,10 +7,12 @@ test("a project is created and its prompts are added, edited and deleted", async
   await page.goto("/");
   await page.getByRole("link", { name: "New project" }).click();
   await page.getByLabel("Brand name").fill(brand);
+  await page.getByLabel("Other names").fill("Acme, Acme");
   await page.getByLabel("Website").fill("acme.example");
   await page.getByRole("button", { name: "Create project" }).click();
 
   await expect(page.getByRole("heading", { name: brand })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Other names" })).toHaveValue("Acme");
   await expect(page.getByRole("link", { name: "https://acme.example" })).toBeVisible();
 
   const newQuestion = page.getByLabel("New question");

@@ -8,9 +8,11 @@ import {
   competitorsInput,
   createProject,
   deletePrompt,
+  otherNamesInput,
   projectInput,
   promptInput,
   updateCompetitors,
+  updateOtherNames,
   updatePrompt,
 } from "../../projects/projects.ts";
 import { startRun } from "../../runs/runs.ts";
@@ -35,6 +37,20 @@ export async function createProjectAction(
 
   const id = await createProject(parsed.data);
   redirect(`/projects/${id}`);
+}
+
+export async function updateOtherNamesAction(
+  projectId: string,
+  _state: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const values = formValues(formData);
+  const parsed = otherNamesInput.safeParse(values);
+  if (!parsed.success) return { values, errors: z.flattenError(parsed.error).fieldErrors };
+
+  await updateOtherNames(projectId, parsed.data);
+  refresh();
+  return {};
 }
 
 export async function updateCompetitorsAction(

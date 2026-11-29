@@ -14,7 +14,10 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
   const project = await getProject(id);
   if (!run || !project) notFound();
   const runClaims = await getClaims(runId);
-  const names = [project.brandName, ...project.competitors];
+  const brands = [
+    { name: project.brandName, otherNames: project.otherNames },
+    ...project.competitors.map((name) => ({ name })),
+  ];
   const byPrompt = Map.groupBy(run.answers, (answer) => answer.promptText);
   const waiting = run.answers.filter((answer) => answer.status === "pending").length;
   const failed = run.answers.filter((answer) => answer.status === "failed").length;
@@ -44,7 +47,7 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
           </tr>
         </thead>
         <tbody>
-          {visibility(run.answers, names).map(({ name, perModel }) => (
+          {visibility(run.answers, brands).map(({ name, perModel }) => (
             <tr key={name} className="border-t border-neutral-300">
               <th scope="row" className="py-2 pr-4 text-left">
                 {name}
@@ -72,6 +75,7 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
               key={answer.id}
               answer={answer}
               brand={project.brandName}
+              otherNames={project.otherNames}
               competitors={project.competitors}
             />
           ))}
@@ -168,10 +172,11 @@ function modelName(id: string) {
 type AnswerProps = {
   answer: typeof answers.$inferSelect;
   brand: string;
+  otherNames: string[];
   competitors: string[];
 };
 
-function Answer({ answer, brand, competitors }: AnswerProps) {
+function Answer({ answer, brand, otherNames, competitors }: AnswerProps) {
   const name = modelName(answer.trackedModel);
 
   return (
@@ -182,7 +187,12 @@ function Answer({ answer, brand, competitors }: AnswerProps) {
       {answer.status === "done" && (
         <>
           <p className="text-neutral-500">Answered by {answer.answeredBy}</p>
-          <Mentions text={answer.text ?? ""} brand={brand} competitors={competitors} />
+          <Mentions
+            text={answer.text ?? ""}
+            brand={brand}
+            otherNames={otherNames}
+            competitors={competitors}
+          />
           {answer.claimsStatus === "failed" && (
             <p className="text-red-700">Claims failed: {answer.claimsError}</p>
           )}
@@ -211,10 +221,12 @@ function Answer({ answer, brand, competitors }: AnswerProps) {
 function Mentions({
   text,
   brand,
+  otherNames,
   competitors,
 }: {
   text: string;
   brand: string;
+  otherNames: string[];
   competitors: string[];
 }) {
   const named = competitors.filter((competitor) => isNamed(text, competitor));
@@ -222,7 +234,7 @@ function Mentions({
   return (
     <>
       <p className="mt-2 font-bold">
-        {isNamed(text, brand) ? `${brand} named` : `${brand} not named`}
+        {isNamed(text, brand, ...otherNames) ? `${brand} named` : `${brand} not named`}
       </p>
       {competitors.length > 0 && (
         <p>Competitors named: {named.length ? named.join(", ") : "none"}</p>

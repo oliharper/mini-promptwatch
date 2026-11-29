@@ -19,6 +19,19 @@ export function ProjectForm() {
         </p>
       )}
 
+      <label className="grid gap-1">
+        Other names
+        <Input name="otherNames" defaultValue={state.values?.otherNames} />
+      </label>
+      <p className="text-neutral-500">
+        Optional. Other names the models may use for the brand, separated by commas.
+      </p>
+      {state.errors?.otherNames && (
+        <p role="alert" className="text-red-700">
+          {state.errors.otherNames[0]}
+        </p>
+      )}
+
       {/* Not type="url": the browser would reject "promptwatch.com" without https:// */}
       <label className="grid gap-1">
         Website

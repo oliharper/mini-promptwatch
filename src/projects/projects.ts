@@ -11,24 +11,30 @@ const websiteUrl = z
 
 const hasLetterOrDigit = /[\p{L}\p{N}]/u;
 
-const competitors = z
-  .string()
-  .transform((value) => [
-    ...new Set(
-      value
-        .split(",")
-        .map((name) => name.trim())
-        .filter((name) => hasLetterOrDigit.test(name)),
-    ),
-  ])
-  .pipe(z.array(z.string().max(100)).max(10, "Enter at most 10 competitors"));
+const nameList = (tooMany: string) =>
+  z
+    .string()
+    .transform((value) => [
+      ...new Set(
+        value
+          .split(",")
+          .map((name) => name.trim())
+          .filter((name) => hasLetterOrDigit.test(name)),
+      ),
+    ])
+    .pipe(z.array(z.string().max(100)).max(10, tooMany));
+
+const otherNames = nameList("Enter at most 10 other names");
+const competitors = nameList("Enter at most 10 competitors");
 
 export const projectInput = z.object({
   brandName: z.string().trim().regex(hasLetterOrDigit, "Enter the brand name").max(100),
   websiteUrl,
+  otherNames,
   competitors,
 });
 
+export const otherNamesInput = z.object({ otherNames });
 export const competitorsInput = z.object({ competitors });
 
 export const promptInput = z.object({
@@ -36,6 +42,7 @@ export const promptInput = z.object({
 });
 
 type ProjectInput = z.infer<typeof projectInput>;
+type OtherNamesInput = z.infer<typeof otherNamesInput>;
 type CompetitorsInput = z.infer<typeof competitorsInput>;
 type PromptInput = z.infer<typeof promptInput>;
 
@@ -51,6 +58,10 @@ export function listProjects() {
 export async function getProject(id: string) {
   const [project] = await db.select().from(projects).where(eq(projects.id, id));
   return project;
+}
+
+export async function updateOtherNames(id: string, input: OtherNamesInput) {
+  await db.update(projects).set(input).where(eq(projects.id, id));
 }
 
 export async function updateCompetitors(id: string, input: CompetitorsInput) {

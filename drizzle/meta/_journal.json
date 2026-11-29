@@ -43,6 +43,13 @@
       "when": 1795965224576,
       "tag": "0005_add_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795978280254,
+      "tag": "0006_add_other_names",
+      "breakpoints": true
     }
   ]
 }
