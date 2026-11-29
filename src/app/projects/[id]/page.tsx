@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
-import { getProject, listPrompts } from "../../../projects/projects.ts";
-import { trackedModels } from "../../../runs/models.ts";
-import { listRuns } from "../../../runs/runs.ts";
-import { Button, TextLink, Time } from "../../components.tsx";
+import { getProject, listPrompts } from "#projects/projects.ts";
+import { trackedModels } from "#runs/models.ts";
+import { listRuns } from "#runs/runs.ts";
+import { Button, TextLink, Time } from "#app/components.tsx";
 import {
   addPromptAction,
   deletePromptAction,
@@ -10,7 +10,7 @@ import {
   updateCompetitorsAction,
   updateOtherNamesAction,
   updatePromptAction,
-} from "../actions.ts";
+} from "#app/projects/actions.ts";
 import { InlineForm } from "./inline-form.tsx";
 
 export default async function ProjectPage({ params }: PageProps<"/projects/[id]">) {

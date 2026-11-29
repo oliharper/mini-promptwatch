@@ -1,11 +1,11 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, expect, test } from "vitest";
-import { claimMentions, claims } from "../claims/schema.ts";
-import { db } from "../db/client.ts";
-import { createProject } from "../projects/projects.ts";
-import { fakeModel } from "../runs/models.ts";
-import { answers, runs } from "../runs/schema.ts";
+import { claimMentions, claims } from "#claims/schema.ts";
+import { db } from "#db/client.ts";
+import { createProject } from "#projects/projects.ts";
+import { fakeModel } from "#runs/models.ts";
+import { answers, runs } from "#runs/schema.ts";
 import { pickWith } from "./models.ts";
 import { readPage } from "./reading.ts";
 import { findCandidates } from "./site.ts";

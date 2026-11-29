@@ -1,10 +1,10 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { fromDrizzle, type Job, type JobWithMetadata } from "pg-boss";
-import { claimMentions, claims } from "../claims/schema.ts";
-import { db, type Transaction } from "../db/client.ts";
-import { projects } from "../projects/schema.ts";
-import { getSender, isPermanent, lastError } from "../queue.ts";
-import { answers, runs } from "../runs/schema.ts";
+import { claimMentions, claims } from "#claims/schema.ts";
+import { db, type Transaction } from "#db/client.ts";
+import { projects } from "#projects/schema.ts";
+import { getSender, isPermanent, lastError } from "#queue.ts";
+import { answers, runs } from "#runs/schema.ts";
 import type { FindCandidates, PickSources, Read } from "./models.ts";
 import { sources } from "./schema.ts";
 import { normalizeUrl } from "./site.ts";

@@ -201,3 +201,10 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 - **Chose:** in fake mode the pages come from `src/sources/fake-sources.json`: the 15 pages of Peec AI's site that Claude Haiku picked from its 200 addresses, offered as the only candidates and all kept, and the text of those pages and of every page the fake answers cite, read by the same code.
 - **Costs:** about 700 KB in the repository; fake mode reads the same pages for every project.
+
+## Imports from another folder start with `#`
+
+- **Chose:** `"imports": { "#*": "./src/*" }` in `package.json`, so `#claims/claims.ts` is `src/claims/claims.ts` from any file. A file in the same folder is still imported as `./file.ts`; anything else goes through `#`, and Oxlint rejects `../`. The mapping is Node's own, so Node (worker, migrations), TypeScript, Next.js, Vitest and Oxlint all read it from the one place, with no plugin or second copy.
+- **Turned down:** a `@/` alias in `tsconfig.json`: Node does not read `tsconfig.json`, so the worker would need a loader and Vitest its own copy of the alias. Paths from `src` without a prefix (`claims/claims.ts`): they look like npm packages and can clash with one. Plain relative paths: a page five folders deep imports `../../../../../claims/claims.ts`, and moving a file breaks its imports.
+- **Costs:** `#` is less familiar than `@/`; a `#` path names the folder, so moving a feature folder still means updating its importers.
+- **Revisit when:** the repository splits into packages; then each package gets its own `imports`, or a workspace package name replaces `#`.

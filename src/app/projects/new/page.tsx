@@ -1,4 +1,4 @@
-import { TextLink } from "../../components.tsx";
+import { TextLink } from "#app/components.tsx";
 import { ProjectForm } from "./project-form.tsx";
 
 export default function NewProjectPage() {

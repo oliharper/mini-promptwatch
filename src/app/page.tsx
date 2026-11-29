@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { listProjects } from "../projects/projects.ts";
+import { listProjects } from "#projects/projects.ts";
 import { TextLink } from "./components.tsx";
 
 export default function Home() {

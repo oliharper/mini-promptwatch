@@ -11,9 +11,9 @@ import {
   processFailedExtractJob,
   processFailedGroupJob,
   processGroupJob,
-} from "./claims/claims.ts";
-import { claimSteps } from "./claims/models.ts";
-import { sourceSteps } from "./sources/models.ts";
+} from "#claims/claims.ts";
+import { claimSteps } from "#claims/models.ts";
+import { sourceSteps } from "#sources/models.ts";
 import {
   FAILED_PICK_QUEUE,
   FAILED_READ_QUEUE,
@@ -25,16 +25,16 @@ import {
   processReadJob,
   READ_QUEUE,
   type ReadJob,
-} from "./sources/sources.ts";
+} from "#sources/sources.ts";
 import { newBoss } from "./queue.ts";
-import { MODES, modelFor } from "./runs/models.ts";
+import { MODES, modelFor } from "#runs/models.ts";
 import {
   ANSWER_QUEUE,
   type AnswerJob,
   FAILED_ANSWER_QUEUE,
   processAnswerJob,
   processFailedAnswerJob,
-} from "./runs/runs.ts";
+} from "#runs/runs.ts";
 
 const mode = z.enum(MODES).default("fake").parse(process.env.MODELS);
 const { extract, group } = claimSteps(mode);

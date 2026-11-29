@@ -4,15 +4,10 @@ import {
   FAILED_EXTRACT_QUEUE,
   FAILED_GROUP_QUEUE,
   GROUP_QUEUE,
-} from "../claims/claims.ts";
-import {
-  FAILED_PICK_QUEUE,
-  FAILED_READ_QUEUE,
-  PICK_QUEUE,
-  READ_QUEUE,
-} from "../sources/sources.ts";
-import { newBoss, retriedQueue } from "../queue.ts";
-import { ANSWER_QUEUE, FAILED_ANSWER_QUEUE } from "../runs/runs.ts";
+} from "#claims/claims.ts";
+import { FAILED_PICK_QUEUE, FAILED_READ_QUEUE, PICK_QUEUE, READ_QUEUE } from "#sources/sources.ts";
+import { newBoss, retriedQueue } from "#queue.ts";
+import { ANSWER_QUEUE, FAILED_ANSWER_QUEUE } from "#runs/runs.ts";
 import { db } from "./client.ts";
 
 await migrate(db, { migrationsFolder: "drizzle" });

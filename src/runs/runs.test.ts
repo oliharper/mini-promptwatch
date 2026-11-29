@@ -7,9 +7,9 @@ import {
   deletePrompt,
   listPrompts,
   updatePrompt,
-} from "../projects/projects.ts";
-import { EXTRACT_QUEUE, GROUP_QUEUE } from "../claims/claims.ts";
-import { getSender } from "../queue.ts";
+} from "#projects/projects.ts";
+import { EXTRACT_QUEUE, GROUP_QUEUE } from "#claims/claims.ts";
+import { getSender } from "#queue.ts";
 import { fakeModel, type ModelCall } from "./models.ts";
 import {
   ANSWER_QUEUE,

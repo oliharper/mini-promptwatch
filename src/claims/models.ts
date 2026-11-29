@@ -1,7 +1,7 @@
 import { anthropic, type AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import type { Mode } from "../runs/models.ts";
+import type { Mode } from "#runs/models.ts";
 import savedClaims from "./fake-claims.json" with { type: "json" };
 
 export type ClaimsModel = Pick<Parameters<typeof generateText>[0], "model" | "providerOptions">;
