@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { fromDrizzle, type Job, type JobWithMetadata } from "pg-boss";
 import { db, type Transaction } from "../db/client.ts";
 import { isNamed } from "../mentions/mentions.ts";
+import { queuePicking } from "../sources/sources.ts";
 import { projects } from "../projects/schema.ts";
 import { getSender, isPermanent, lastError } from "../queue.ts";
 import { trackedModels } from "../runs/models.ts";
@@ -167,10 +168,11 @@ async function groupClaims(runId: string, group: Group, abortSignal: AbortSignal
   await db.transaction(async (tx) => {
     const [finished] = await tx
       .update(runs)
-      .set({ claimsStatus: "done" })
+      .set({ claimsStatus: "done", sourcesStatus: mentions.length > 0 ? "pending" : "done" })
       .where(and(eq(runs.id, runId), eq(runs.claimsStatus, "pending")))
       .returning({ id: runs.id });
     if (!finished) return;
+    if (mentions.length > 0) await queuePicking(tx, runId);
     for (const indexes of everyClaimOnce(groups, mentions.length)) {
       const members = indexes.map((index) => mentions[index]);
       const [claim] = await tx

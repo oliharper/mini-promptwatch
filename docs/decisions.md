@@ -32,7 +32,7 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 ## Cited pages are what the model cites
 
-- **Chose:** the citations inside the text for GPT and Claude, the grounding sources for Gemini. Gemini links through Google redirects that expire, so the worker follows each one once, right after the answer, and stores the real address. If that fails the redirect link is kept: the answer is already paid for, and a retry would pay again.
+- **Chose:** the citations inside the text for GPT and Claude, the grounding sources for Gemini. Gemini links through Google redirects that expire, so the worker follows each one once, right after the answer, and stores the real address. If that fails the redirect link is kept: the answer is already paid for, and a retry would pay again. Reading the cited pages later follows the link again, with retries, and stores the address it lands on.
 - **Turned down:** every page the model searched (GPT returns dozens of pages, most of them unused).
 - **Costs:** a Gemini answer waits for its redirects to resolve.
 
@@ -157,3 +157,47 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
   - Prompt caching: the instructions are long enough to cache (over 512 tokens), but input is a small part of the cost, so it would save about $0.001 a run.
 - **Costs:** about 1 claim in 30 still holds two facts, more on answers full of lists; Haiku sometimes marks claims unsure because the whole answer hedges ("I could only search third-party reviews"). About $0.03 for the claims of a 6-prompt run, next to about $1 for the answers.
 - **Revisit when:** claims that hold two facts give wrong verdicts once claims are checked against the site; switching to Sonnet is one line. Checking claims against the site reads the same page for many claims: cache the page or check its claims in one request, and keep each prompt under 100,000 tokens.
+
+## Pages are read again in every run
+
+- **Chose:** once a run's claims are grouped, the run picks and reads its pages, and keeps them with the run. A verdict is then checked against what the site says at the time of the run. A run without claims reads nothing. The code calls them sources, because Next.js reserves `src/pages` for its Pages Router.
+- **Turned down:** pages kept per project and refreshed after some time: it needs rules for when a page is stale, and runs would share pages that changed in between.
+- **Costs:** every run reads its pages again, about 50 for a 2-prompt run and up to about 200 for 6 prompts, which takes under a minute and costs nothing; their text takes about 15 KB a page.
+- **Revisit when:** runs happen daily or projects multiply; keep a page per address and day.
+
+## Which pages are read
+
+- **Chose:** the brand's pages picked for the run's claims, and every page cited by an answer that states claims. Candidates are the addresses on the brand's site, including its subdomains such as help. or docs., linked from the homepage or listed in its sitemaps (up to 10 sitemap files; one that does not answer is skipped), the 200 shortest. Addresses lose their `#` part and `utm_` parameters (GPT adds `?utm_source=openai`), so a page is read once per run however it is cited.
+- **Turned down:** a list of pages typed by the user; a second round of picking after reading.
+- **Costs:** a page whose address says nothing about its content is rarely picked; a page linked from nowhere and missing from the sitemaps is never a candidate.
+
+## Pages are picked by Claude Haiku 5.5
+
+- **Chose:** one call per run with the same model and effort as the claims (`claimsModel`). It gets the claims and the numbered candidates and returns up to 15 numbers; the code drops repeats and numbers outside the list, so the model cannot make up an address. Checked once on 65 claims about Peec AI and its 200 addresses: it picked the pricing, enterprise, agency pricing, product, connector and MCP pages, and every fact checked by hand (prices, annual discount, credits, SSO, API, models, countries) was on at least one of them. About $0.001 and 5 seconds a run.
+- **Turned down:** Claude Sonnet 5.5, about ten times the cost for a choice Haiku already made well.
+- **Costs:** two of the 15 picks were weak (a demo page and the changelog).
+
+## A page is read as plain text, one line per block
+
+- **Chose:** our own request and Defuddle, which keeps a page's main content and its title, date and description. Two of its cleanups are off: hidden elements stay (screen-reader labels such as "Included" in a plan table, collapsed answers), and so do blocks it scores as unimportant, because that scoring removed the "Most Popular" plan card and its price from a pricing page. `<template>` elements are removed first, because a price animation repeated its digits ("$245245"). The meta description comes first, since one pricing page drew its prices with JavaScript and named them only there. Each block is one line and each table row one line with its cells joined by " | ", so a plan stays next to its price. Only text is stored, with the page's own date as it writes it.
+- **Turned down:** a headless browser, which renders JavaScript but adds about 5 seconds a page and a browser to the worker image; HTML stored next to the text.
+- **Costs:** content that only JavaScript draws is missed, unless the description names it; more menu and footer lines stay in the text; pricing pages often give no date. PDFs are not read.
+- **Revisit when:** a key page of the demo brand is drawn by JavaScript.
+
+## Requests look like a browser
+
+- **Chose:** a Chrome User-Agent and the usual browser headers. A page that still refuses is kept as not read, with the reason.
+- **Turned down:** passing bot protection by imitating a browser's connection or running a real browser. G2 (Cloudflare), Reddit and Trustpilot (AWS WAF) answered 403 to both our plain and our browser-like requests; all five brand sites tried answered both.
+- **Costs:** review and forum pages behind such protection are never read.
+- **Revisit when:** most pages a demo brand's answers cite are behind such protection.
+
+## One job per page
+
+- **Chose:** picking is one job per run; it saves the pages to read and queues one job per page in the same transaction, eight read at a time. An error that may pass (a timeout, a lost connection, HTTP 5xx or 429) is retried by the queue twice, like answers; one that will not (another 4xx, not a web page) marks the page not read at once. A page still failing after its retries is marked by the dead letter queue.
+- **Turned down:** one job reading all of a run's pages: a retry would read every page again, and a slow site would hold up the run.
+- **Costs:** two more queues with dead letter queues, and a job per page. Each read worker waits up to 2 seconds between jobs, so even saved pages take about 10 seconds for 46.
+
+## Fake pages are saved real ones
+
+- **Chose:** in fake mode the pages come from `src/sources/fake-sources.json`: the 15 pages of Peec AI's site that Claude Haiku picked from its 200 addresses, offered as the only candidates and all kept, and the text of those pages and of every page the fake answers cite, read by the same code.
+- **Costs:** about 700 KB in the repository; fake mode reads the same pages for every project.

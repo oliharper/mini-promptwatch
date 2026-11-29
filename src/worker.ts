@@ -13,6 +13,19 @@ import {
   processGroupJob,
 } from "./claims/claims.ts";
 import { claimSteps } from "./claims/models.ts";
+import { sourceSteps } from "./sources/models.ts";
+import {
+  FAILED_PICK_QUEUE,
+  FAILED_READ_QUEUE,
+  PICK_QUEUE,
+  type PickJob,
+  processFailedPickJob,
+  processFailedReadJob,
+  processPickJob,
+  processReadJob,
+  READ_QUEUE,
+  type ReadJob,
+} from "./sources/sources.ts";
 import { newBoss } from "./queue.ts";
 import { MODES, modelFor } from "./runs/models.ts";
 import {
@@ -25,6 +38,7 @@ import {
 
 const mode = z.enum(MODES).default("fake").parse(process.env.MODELS);
 const { extract, group } = claimSteps(mode);
+const { find, pick, read } = sourceSteps(mode);
 
 const boss = newBoss({ migrate: false });
 boss.on("error", console.error);
@@ -51,6 +65,14 @@ await boss.work(
   FAILED_GROUP_QUEUE,
   { includeMetadata: true },
   ([job]: JobWithMetadata<GroupJob>[]) => processFailedGroupJob(job),
+);
+await boss.work<PickJob>(PICK_QUEUE, ([job]) => processPickJob(job, { find, pick }));
+await boss.work(FAILED_PICK_QUEUE, { includeMetadata: true }, ([job]: JobWithMetadata<PickJob>[]) =>
+  processFailedPickJob(job),
+);
+await boss.work<ReadJob>(READ_QUEUE, { localConcurrency: 8 }, ([job]) => processReadJob(job, read));
+await boss.work(FAILED_READ_QUEUE, { includeMetadata: true }, ([job]: JobWithMetadata<ReadJob>[]) =>
+  processFailedReadJob(job),
 );
 console.log(`Worker is answering prompts with ${mode} models`);
 

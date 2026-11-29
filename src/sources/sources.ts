@@ -1,0 +1,159 @@
+import { and, asc, eq, sql } from "drizzle-orm";
+import { fromDrizzle, type Job, type JobWithMetadata } from "pg-boss";
+import { claimMentions, claims } from "../claims/schema.ts";
+import { db, type Transaction } from "../db/client.ts";
+import { projects } from "../projects/schema.ts";
+import { getSender, isPermanent, lastError } from "../queue.ts";
+import { answers, runs } from "../runs/schema.ts";
+import type { FindCandidates, PickSources, Read } from "./models.ts";
+import { sources } from "./schema.ts";
+import { normalizeUrl } from "./site.ts";
+
+export const PICK_QUEUE = "pick-sources";
+export const FAILED_PICK_QUEUE = "pick-sources-failed";
+export const READ_QUEUE = "read-source";
+export const FAILED_READ_QUEUE = "read-source-failed";
+
+export type PickJob = { runId: string };
+export type ReadJob = { sourceId: string };
+
+const MAX_PICKED = 15;
+
+export async function queuePicking(tx: Transaction, runId: string) {
+  const boss = await getSender();
+  await boss.send(PICK_QUEUE, { runId } satisfies PickJob, { db: fromDrizzle(tx, sql) });
+}
+
+export async function processPickJob(
+  job: Pick<Job<PickJob>, "data" | "signal">,
+  steps: { find: FindCandidates; pick: PickSources },
+) {
+  try {
+    await pickSources(job.data.runId, steps, job.signal);
+  } catch (error) {
+    if (!isPermanent(error)) throw error;
+    await failPicking(job.data.runId, error.message);
+  }
+}
+
+export async function processFailedPickJob(
+  job: Pick<JobWithMetadata<PickJob>, "data" | "sourceOutput">,
+) {
+  await failPicking(job.data.runId, lastError(job));
+}
+
+async function failPicking(runId: string, error: string | undefined) {
+  await db
+    .update(runs)
+    .set({ sourcesStatus: "failed", sourcesError: error })
+    .where(and(eq(runs.id, runId), eq(runs.sourcesStatus, "pending")));
+}
+
+async function pickSources(
+  runId: string,
+  steps: { find: FindCandidates; pick: PickSources },
+  abortSignal: AbortSignal,
+) {
+  const [run] = await db
+    .select({
+      sourcesStatus: runs.sourcesStatus,
+      brand: projects.brandName,
+      website: projects.websiteUrl,
+    })
+    .from(runs)
+    .innerJoin(projects, eq(projects.id, runs.projectId))
+    .where(eq(runs.id, runId));
+  if (run.sourcesStatus !== "pending") return;
+
+  const runClaims = await db
+    .select({ text: claims.text })
+    .from(claims)
+    .where(eq(claims.runId, runId))
+    .orderBy(asc(claims.id));
+  const candidates = await steps.find(run.website, abortSignal);
+  const picks =
+    candidates.length > 0
+      ? await steps.pick(
+          runClaims.map((claim) => claim.text),
+          candidates,
+          run.brand,
+          abortSignal,
+        )
+      : [];
+  const picked = [...new Set(picks)]
+    .filter((index) => index >= 0 && index < candidates.length)
+    .slice(0, MAX_PICKED)
+    .map((index) => candidates[index]);
+  const cited = (await citedUrls(runId)).filter((url) => !picked.includes(url));
+
+  const rows = [
+    ...picked.map((url) => ({ url, picked: true })),
+    ...cited.map((url) => ({ url, picked: false })),
+  ].map((source) => ({ ...source, runId }));
+
+  await db.transaction(async (tx) => {
+    const [finished] = await tx
+      .update(runs)
+      .set({ sourcesStatus: "done" })
+      .where(and(eq(runs.id, runId), eq(runs.sourcesStatus, "pending")))
+      .returning({ id: runs.id });
+    if (!finished || rows.length === 0) return;
+    const created = await tx.insert(sources).values(rows).returning({ id: sources.id });
+    const boss = await getSender();
+    const jobs = created.map(({ id }) => ({ data: { sourceId: id } satisfies ReadJob }));
+    await boss.insert(READ_QUEUE, jobs, { db: fromDrizzle(tx, sql) });
+  });
+}
+
+async function citedUrls(runId: string) {
+  const withClaims = await db
+    .selectDistinct({ id: answers.id, citations: answers.citations })
+    .from(answers)
+    .innerJoin(claimMentions, eq(claimMentions.answerId, answers.id))
+    .where(eq(answers.runId, runId));
+  const urls = withClaims.flatMap((answer) =>
+    (answer.citations ?? []).map((citation) => normalizeUrl(citation.url)),
+  );
+  return [...new Set(urls)];
+}
+
+export async function processReadJob(job: Pick<Job<ReadJob>, "data" | "signal">, read: Read) {
+  const [source] = await db.select().from(sources).where(eq(sources.id, job.data.sourceId));
+  if (source.status !== "pending") return;
+  await finishReading(source.id, await read(source.url, job.signal));
+}
+
+export async function processFailedReadJob(
+  job: Pick<JobWithMetadata<ReadJob>, "data" | "sourceOutput">,
+) {
+  await finishReading(job.data.sourceId, { status: "failed", error: lastError(job) });
+}
+
+type Reading = Pick<
+  typeof sources.$inferInsert,
+  "finalUrl" | "status" | "error" | "title" | "published" | "text"
+>;
+
+async function finishReading(sourceId: string, result: Reading) {
+  await db
+    .update(sources)
+    .set({ ...result, readAt: new Date() })
+    .where(and(eq(sources.id, sourceId), eq(sources.status, "pending")));
+}
+
+export function getSources(runId: string) {
+  return db
+    .select({
+      id: sources.id,
+      url: sources.url,
+      finalUrl: sources.finalUrl,
+      picked: sources.picked,
+      status: sources.status,
+      error: sources.error,
+      title: sources.title,
+      published: sources.published,
+    })
+    .from(sources)
+    .where(eq(sources.runId, runId))
+    .orderBy(asc(sources.id));
+}

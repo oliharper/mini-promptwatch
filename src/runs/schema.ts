@@ -4,6 +4,8 @@ import { projects, prompts } from "../projects/schema.ts";
 
 export const claimsStatus = pgEnum("claims_status", ["pending", "done", "failed"]);
 
+export const sourcesStatus = pgEnum("sources_status", ["pending", "done", "failed"]);
+
 export const runs = pgTable("runs", {
   id: uuid().primaryKey().defaultRandom(),
   projectId: uuid()
@@ -12,6 +14,8 @@ export const runs = pgTable("runs", {
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   claimsStatus: claimsStatus().notNull().default("pending"),
   claimsError: text(),
+  sourcesStatus: sourcesStatus().notNull().default("pending"),
+  sourcesError: text(),
 });
 
 export const answerStatus = pgEnum("answer_status", ["pending", "done", "failed"]);

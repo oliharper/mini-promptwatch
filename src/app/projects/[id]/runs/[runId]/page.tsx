@@ -3,6 +3,8 @@ import { countClaims, getClaims } from "../../../../../claims/claims.ts";
 import { isNamed, visibility } from "../../../../../mentions/mentions.ts";
 import { getProject } from "../../../../../projects/projects.ts";
 import { trackedModels } from "../../../../../runs/models.ts";
+import { isOnSite } from "../../../../../sources/site.ts";
+import { getSources } from "../../../../../sources/sources.ts";
 import { getRun } from "../../../../../runs/runs.ts";
 import type { answers } from "../../../../../runs/schema.ts";
 import { TextLink, Time } from "../../../../components.tsx";
@@ -14,6 +16,7 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
   const project = await getProject(id);
   if (!run || !project) notFound();
   const runClaims = await getClaims(runId);
+  const runSources = await getSources(runId);
   const brands = [
     { name: project.brandName, otherNames: project.otherNames },
     ...project.competitors.map((name) => ({ name })),
@@ -21,6 +24,9 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
   const byPrompt = Map.groupBy(run.answers, (answer) => answer.promptText);
   const waiting = run.answers.filter((answer) => answer.status === "pending").length;
   const failed = run.answers.filter((answer) => answer.status === "failed").length;
+  const isReading =
+    run.claimsStatus === "done" &&
+    (run.sourcesStatus === "pending" || runSources.some((source) => source.status === "pending"));
 
   return (
     <main>
@@ -28,7 +34,7 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
       <h1 className="mt-6 text-3xl font-bold">
         Run of <Time date={run.createdAt} />
       </h1>
-      {run.claimsStatus === "pending" && <RefreshEvery seconds={3} />}
+      {(run.claimsStatus === "pending" || isReading) && <RefreshEvery seconds={3} />}
 
       <h2 className="mt-8 text-xl font-bold">Visibility</h2>
       <p className="mb-4 text-neutral-500">
@@ -66,6 +72,9 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
 
       <h2 className="mt-8 text-xl font-bold">Claims</h2>
       <Claims run={run} runClaims={runClaims} brand={project.brandName} />
+
+      <h2 className="mt-8 text-xl font-bold">Sources</h2>
+      <Sources run={run} runSources={runSources} project={project} />
 
       {[...byPrompt].map(([prompt, promptAnswers]) => (
         <section key={prompt} className="mt-8">
@@ -163,6 +172,76 @@ function Claims({ run, runClaims, brand }: ClaimsProps) {
       </table>
     </>
   );
+}
+
+type Source = Awaited<ReturnType<typeof getSources>>[number];
+
+type SourcesProps = {
+  run: Run;
+  runSources: Source[];
+  project: { brandName: string; websiteUrl: string };
+};
+
+function Sources({ run, runSources, project }: SourcesProps) {
+  const brand = project.brandName;
+  const onBrandSite = (source: Source) => isOnSite(addressOf(source), project.websiteUrl);
+  if (run.claimsStatus === "pending") {
+    return <p className="text-neutral-500">Pages are chosen once the claims are found.</p>;
+  }
+  if (run.claimsStatus === "failed") {
+    return <p className="text-neutral-500">No claims, so no pages were chosen.</p>;
+  }
+  if (run.sourcesStatus === "pending") {
+    return <p className="text-neutral-500">Choosing pages on {brand}&apos;s site…</p>;
+  }
+  if (run.sourcesStatus === "failed") {
+    return <p className="text-red-700">Choosing pages failed: {run.sourcesError}</p>;
+  }
+  if (runSources.length === 0) {
+    return <p className="text-neutral-500">No pages were read.</p>;
+  }
+
+  return (
+    <>
+      <p className="text-neutral-500">
+        Pages the claims are checked against: pages on {brand}&apos;s site chosen for the claims,
+        and the pages the answers with claims cite.
+      </p>
+      <SourceList title={`On ${brand}'s site`} sources={runSources.filter(onBrandSite)} />
+      <SourceList
+        title="On other sites"
+        sources={runSources.filter((source) => !onBrandSite(source))}
+      />
+    </>
+  );
+}
+
+function SourceList({ title, sources }: { title: string; sources: Source[] }) {
+  const read = sources.filter((source) => source.status === "read").length;
+
+  return (
+    <section aria-label={title}>
+      <h3 className="mt-4 font-bold">
+        {title}: {read} of {sources.length} read
+      </h3>
+      <ul className="mt-2 grid gap-1 break-all">
+        {sources.map((source) => (
+          <li key={source.id}>
+            <TextLink href={addressOf(source)}>{addressOf(source)}</TextLink>{" "}
+            <span className="text-neutral-500">· {sourceState(source)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const addressOf = (source: Source) => source.finalUrl ?? source.url;
+
+function sourceState(source: Source) {
+  if (source.status === "pending") return "Reading…";
+  if (source.status === "failed") return `Not read: ${source.error}`;
+  return [source.title, source.published ?? "no date"].filter(Boolean).join(" · ");
 }
 
 function modelName(id: string) {
