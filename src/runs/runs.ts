@@ -1,4 +1,4 @@
-import { APICallError, generateText } from "ai";
+import { generateText } from "ai";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { fromDrizzle, type Job, type JobWithMetadata, type Queue } from "pg-boss";
 import { db } from "../db/client.ts";
@@ -68,7 +68,8 @@ export async function startRun(projectId: string) {
 }
 
 // A thrown error fails the attempt, and the queue retries it. An error that a retry cannot
-// fix (a bad key, a spent budget, a rejected request) fails the answer at once instead.
+// fix (a bad key, a spent budget, a model the plan does not include) fails the answer at once.
+// Provider errors (APICallError) and Vercel AI Gateway errors both say whether a retry can help.
 export async function processAnswerJob(
   job: Pick<Job<AnswerJob>, "data" | "signal">,
   modelFor: (id: string) => ModelCall,
@@ -76,7 +77,8 @@ export async function processAnswerJob(
   try {
     await answerPrompt(job.data.answerId, modelFor, job.signal);
   } catch (error) {
-    if (!APICallError.isInstance(error) || error.isRetryable) throw error;
+    const permanent = error instanceof Error && "isRetryable" in error && !error.isRetryable;
+    if (!permanent) throw error;
     await failAnswer(job.data.answerId, error.message);
   }
 }

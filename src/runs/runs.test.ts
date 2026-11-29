@@ -144,14 +144,17 @@ test("a model that fails for good is marked failed at once, and the other model 
   const projectId = await projectWithPrompts("Best CRM?");
   const runId = await startedRun(projectId);
 
-  // A bad key or a spent budget: a retry would fail the same way.
-  const rejected = failingWith(apiError(401));
+  // How Vercel AI Gateway refuses a model the plan does not include: a retry fails the same way.
+  const refusal = Object.assign(new Error("Free tier users do not have access to this model"), {
+    isRetryable: false,
+  });
+  const rejected = failingWith(refusal);
   const answered = answeredWith({ text: "Acme is great." });
   await work((id) => (id === GPT ? rejected() : answered()));
 
   const run = await getRun(projectId, runId);
   expect(run?.answers).toMatchObject([
-    { model: GPT, status: "failed", error: expect.stringContaining("HTTP 401") },
+    { model: GPT, status: "failed", error: "Free tier users do not have access to this model" },
     { model: GEMINI, status: "done", text: "Acme is great." },
   ]);
 });
