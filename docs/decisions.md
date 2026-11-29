@@ -9,6 +9,13 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 - **Costs:** the queue shares the database's resources.
 - **Revisit when:** a second service needs the same events, or the job load slows the database.
 
+## Workers check the queue every half second
+
+- **Chose:** every worker asks the queue for a job every 0.5 seconds, the shortest pg-boss allows, instead of its default 2. A run is a chain of jobs (answer, claims, grouping, picking, reading), and each step waited up to 2 seconds for the next check: in fake mode a run took 4 to 8 seconds to group its claims, now about 1.
+- **Turned down:** LISTEN/NOTIFY, where Postgres wakes the workers the moment a job is written. The first job started within 0.05 seconds, but a notice comes once per insert, not once per job: when picking queued 46 reads at once, each reader took one job and then waited for its fallback check, 30 seconds by default, and only 32 of 46 were read after two minutes. With a 2-second fallback it drains no faster than plain 2-second polling. It also holds a connection open for listening and does not work through a connection pooler like PgBouncer. Fetching batches of 8 per poll: a quarter of the idle queries, but a batch waits for its slowest page, so 46 pages of 0.2 to 2 seconds took 11 seconds instead of 7.
+- **Costs:** an idle worker sends about 46 small queries a second, one per waiting job slot (23 slots), about 4% of one CPU core in Postgres.
+- **Revisit when:** several worker containers run at once or the idle load shows on the database; then a broker that pushes jobs to the workers (SQS, Redis) instead of polling.
+
 ## One job per prompt and model
 
 - **Chose:** a run makes one job for each prompt and tracked model, so a model that fails or hangs never holds up the others. Up to four calls run at a time; a call still running after two minutes is stopped.
@@ -50,9 +57,9 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 ## Run in progress, page that refreshes
 
-- **Chose:** while a run is in progress, "Run prompts" opens it instead of starting another, so a double click never pays twice. The run page refreshes every 3 seconds until every answer is in.
+- **Chose:** while a run is in progress, "Run prompts" opens it instead of starting another, so a double click never pays twice. The run page refreshes every second until the run is done.
 - **Turned down:** a push channel (SSE, websockets).
-- **Costs:** a few extra page renders per run; answers take 10 to 60 seconds, so the delay is not visible.
+- **Costs:** each refresh runs the page's queries again on the server, and React changes only the parts of the page that changed; a run of 10 to 60 seconds costs 10 to 60 of them per open page.
 
 ## Times in UTC
 
@@ -195,7 +202,7 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 - **Chose:** picking is one job per run; it saves the pages to read and queues one job per page in the same transaction, eight read at a time. An error that may pass (a timeout, a lost connection, HTTP 5xx or 429) is retried by the queue twice, like answers; one that will not (another 4xx, not a web page) marks the page not read at once. A page still failing after its retries is marked by the dead letter queue.
 - **Turned down:** one job reading all of a run's pages: a retry would read every page again, and a slow site would hold up the run.
-- **Costs:** two more queues with dead letter queues, and a job per page. Each read worker waits up to 2 seconds between jobs, so even saved pages take about 10 seconds for 46.
+- **Costs:** two more queues with dead letter queues, and a job per page. Each read worker waits half a second between jobs, so 46 saved pages take about 3 seconds, and longer when runs overlap.
 
 ## Fake pages are saved real ones
 
@@ -208,3 +215,10 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 - **Turned down:** a `@/` alias in `tsconfig.json`: Node does not read `tsconfig.json`, so the worker would need a loader and Vitest its own copy of the alias. Paths from `src` without a prefix (`claims/claims.ts`): they look like npm packages and can clash with one. Plain relative paths: a page five folders deep imports `../../../../../claims/claims.ts`, and moving a file breaks its imports.
 - **Costs:** `#` is less familiar than `@/`; a `#` path names the folder, so moving a feature folder still means updating its importers.
 - **Revisit when:** the repository splits into packages; then each package gets its own `imports`, or a workspace package name replaces `#`.
+
+## Tests
+
+- **Chose:** integration tests (Vitest, one Postgres container for the whole run, models stubbed) for the rules in `src/`, and one e2e test per feature (Playwright against `docker compose` in fake mode) that walks it through the pages. A rule already covered by an integration test is not checked again end to end. E2E tests are independent, so they run in parallel, four at a time. CI caches the Docker image layers in GitHub's cache, so an unchanged lockfile does not install dependencies again.
+- **Turned down:** fake timers in e2e: the waits are in the worker and the browser, separate processes a test cannot fast-forward.
+- **Costs:** the e2e test of reading pages waits up to 15 seconds, since every run reads 46 saved pages and parallel tests share eight readers.
+- **Revisit when:** a test waits on something other than the queue.
