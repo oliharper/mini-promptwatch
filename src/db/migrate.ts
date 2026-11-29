@@ -8,6 +8,7 @@ import {
 import { FAILED_PICK_QUEUE, FAILED_READ_QUEUE, PICK_QUEUE, READ_QUEUE } from "#sources/sources.ts";
 import { newBoss, retriedQueue } from "#queue.ts";
 import { ANSWER_QUEUE, FAILED_ANSWER_QUEUE } from "#runs/runs.ts";
+import { CHECK_QUEUE, FAILED_CHECK_QUEUE } from "#verdicts/verdicts.ts";
 import { db } from "./client.ts";
 
 await migrate(db, { migrationsFolder: "drizzle" });
@@ -19,6 +20,7 @@ for (const [queue, deadLetter] of [
   [GROUP_QUEUE, FAILED_GROUP_QUEUE],
   [PICK_QUEUE, FAILED_PICK_QUEUE],
   [READ_QUEUE, FAILED_READ_QUEUE],
+  [CHECK_QUEUE, FAILED_CHECK_QUEUE],
 ]) {
   // A queue names its dead letter queue, so that one must exist first.
   await boss.createQueue(deadLetter);

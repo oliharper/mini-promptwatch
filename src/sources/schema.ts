@@ -4,6 +4,8 @@ import { runs } from "#runs/schema.ts";
 
 export const readStatus = pgEnum("read_status", ["pending", "read", "failed"]);
 
+export const checkStatus = pgEnum("check_status", ["pending", "done", "failed", "skipped"]);
+
 export const sources = pgTable("sources", {
   id: uuid()
     .primaryKey()
@@ -20,4 +22,6 @@ export const sources = pgTable("sources", {
   published: text(),
   text: text(),
   readAt: timestamp({ withTimezone: true }),
+  checkStatus: checkStatus().notNull().default("pending"),
+  checkError: text(),
 });

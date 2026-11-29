@@ -36,10 +36,19 @@ import {
   processAnswerJob,
   processFailedAnswerJob,
 } from "#runs/runs.ts";
+import { judgeFor } from "#verdicts/models.ts";
+import {
+  CHECK_QUEUE,
+  type CheckJob,
+  FAILED_CHECK_QUEUE,
+  processCheckJob,
+  processFailedCheckJob,
+} from "#verdicts/verdicts.ts";
 
 const mode = z.enum(MODES).default("fake").parse(process.env.MODELS);
 const { extract, group } = claimSteps(mode);
 const { find, pick, read } = sourceSteps(mode);
+const judge = judgeFor(mode);
 
 const polling = { pollingIntervalSeconds: 0.5 };
 
@@ -82,6 +91,14 @@ await boss.work(
   FAILED_READ_QUEUE,
   { ...polling, includeMetadata: true },
   ([job]: JobWithMetadata<ReadJob>[]) => processFailedReadJob(job),
+);
+await boss.work<CheckJob>(CHECK_QUEUE, { ...polling, localConcurrency: 8 }, ([job]) =>
+  processCheckJob(job, judge),
+);
+await boss.work(
+  FAILED_CHECK_QUEUE,
+  { ...polling, includeMetadata: true },
+  ([job]: JobWithMetadata<CheckJob>[]) => processFailedCheckJob(job),
 );
 console.log(`Worker is answering prompts with ${mode} models`);
 

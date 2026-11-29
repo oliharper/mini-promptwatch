@@ -2,9 +2,11 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
 import { claimMentions, claims } from "#claims/schema.ts";
 import { db, type Transaction } from "#db/client.ts";
+import { isNamed } from "#mentions/mentions.ts";
 import { projects } from "#projects/schema.ts";
 import { type DeadJob, getSender, isPermanent, lastError, type QueuedJob } from "#queue.ts";
 import { answers, runs } from "#runs/schema.ts";
+import { queueCheck } from "#verdicts/verdicts.ts";
 import type { FindCandidates, PickSources, Read } from "./models.ts";
 import { sources } from "./schema.ts";
 import { isOnSite, normalizeUrl } from "./site.ts";
@@ -116,13 +118,30 @@ async function citedUrls(runId: string) {
 }
 
 export async function processReadJob(job: QueuedJob<ReadJob>, read: Read) {
-  const [source] = await db.select().from(sources).where(eq(sources.id, job.data.sourceId));
+  const [source] = await db
+    .select({
+      url: sources.url,
+      status: sources.status,
+      brand: projects.brandName,
+      otherNames: projects.otherNames,
+      website: projects.websiteUrl,
+    })
+    .from(sources)
+    .innerJoin(runs, eq(runs.id, sources.runId))
+    .innerJoin(projects, eq(projects.id, runs.projectId))
+    .where(eq(sources.id, job.data.sourceId));
   if (source.status !== "pending") return;
-  await finishReading(source.id, await read(source.url, job.signal));
+
+  const result = await read(source.url, job.signal);
+  const isWorthChecking =
+    result.status === "read" &&
+    (isOnSite(result.finalUrl, source.website) ||
+      isNamed(result.text, source.brand, ...source.otherNames));
+  await finishReading(job.data.sourceId, result, isWorthChecking);
 }
 
 export async function processFailedReadJob(job: DeadJob<ReadJob>) {
-  await finishReading(job.data.sourceId, { status: "failed", error: lastError(job) });
+  await finishReading(job.data.sourceId, { status: "failed", error: lastError(job) }, false);
 }
 
 type Reading = Pick<
@@ -130,11 +149,15 @@ type Reading = Pick<
   "finalUrl" | "status" | "error" | "title" | "published" | "text"
 >;
 
-async function finishReading(sourceId: string, result: Reading) {
-  await db
-    .update(sources)
-    .set({ ...result, readAt: new Date() })
-    .where(and(eq(sources.id, sourceId), eq(sources.status, "pending")));
+async function finishReading(sourceId: string, result: Reading, isWorthChecking: boolean) {
+  await db.transaction(async (tx) => {
+    const [finished] = await tx
+      .update(sources)
+      .set({ ...result, readAt: new Date(), checkStatus: isWorthChecking ? "pending" : "skipped" })
+      .where(and(eq(sources.id, sourceId), eq(sources.status, "pending")))
+      .returning({ id: sources.id });
+    if (finished && isWorthChecking) await queueCheck(tx, sourceId);
+  });
 }
 
 export async function getSources(runId: string) {
@@ -148,6 +171,8 @@ export async function getSources(runId: string) {
       error: sources.error,
       title: sources.title,
       published: sources.published,
+      checkStatus: sources.checkStatus,
+      checkError: sources.checkError,
       website: projects.websiteUrl,
     })
     .from(sources)

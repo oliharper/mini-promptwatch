@@ -1,13 +1,22 @@
 import { notFound } from "next/navigation";
-import { countClaims, getClaims, type RunClaim } from "#claims/claims.ts";
+import { countClaims, getClaims, type CountedClaim } from "#claims/claims.ts";
 import { isNamed, visibility } from "#mentions/mentions.ts";
 import { getProject } from "#projects/projects.ts";
 import { modelName, trackedModels } from "#runs/models.ts";
 import { getSources, type Source } from "#sources/sources.ts";
 import { getRun, type Run } from "#runs/runs.ts";
 import type { answers } from "#runs/schema.ts";
+import {
+  accuracy,
+  getEvidence,
+  judgeClaims,
+  type JudgedClaim,
+  needsUpdate,
+  type Outcome,
+} from "#verdicts/verdicts.ts";
 import { TextLink, Time } from "#app/components.tsx";
 import { RefreshEvery } from "./refresh-every.tsx";
+import { AccuracyTable, NeedsUpdate, PagesSay } from "./verdicts.tsx";
 
 export default async function RunPage({ params }: PageProps<"/projects/[id]/runs/[runId]">) {
   const { id, runId } = await params;
@@ -16,6 +25,12 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
   if (!run || !project) notFound();
   const runClaims = await getClaims(runId);
   const runSources = await getSources(runId);
+  const judged = judgeClaims(
+    countClaims(runClaims, run.answers),
+    runSources,
+    await getEvidence(runId),
+  );
+  const quoteHref = `/projects/${id}/runs/${runId}/quotes`;
   const brands = [
     { name: project.brandName, otherNames: project.otherNames },
     ...project.competitors.map((name) => ({ name })),
@@ -26,6 +41,8 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
   const isReading =
     run.claimsStatus === "done" &&
     (run.sourcesStatus === "pending" || runSources.some((source) => source.status === "pending"));
+  const checking = runSources.filter((source) => source.checkStatus === "pending").length;
+  const isChecking = run.sourcesStatus === "pending" || checking > 0;
 
   return (
     <main>
@@ -33,7 +50,7 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
       <h1 className="mt-6 text-3xl font-bold">
         Run of <Time date={run.createdAt} />
       </h1>
-      {(run.claimsStatus === "pending" || isReading) && <RefreshEvery seconds={1} />}
+      {(run.claimsStatus === "pending" || isReading || isChecking) && <RefreshEvery seconds={1} />}
 
       <h2 className="mt-8 text-xl font-bold">Visibility</h2>
       <p className="mb-4 text-neutral-500">
@@ -69,8 +86,37 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
         </tbody>
       </table>
 
+      {judged.length > 0 && (
+        <>
+          <h2 className="mt-8 text-xl font-bold">Accuracy</h2>
+          <p className="mb-4 text-neutral-500">
+            Share of the claims each model states as fact that the pages confirm. A claim counts
+            once for each answer that states it; unsure statements are not counted.
+            {isChecking && " The pages are still being checked, so this may change."}
+          </p>
+          <AccuracyTable accuracy={accuracy(judged)} />
+        </>
+      )}
+
       <h2 className="mt-8 text-xl font-bold">Claims</h2>
-      <Claims run={run} runClaims={runClaims} brand={project.brandName} />
+      <Claims
+        run={run}
+        judged={judged}
+        isChecking={isChecking}
+        brand={project.brandName}
+        quoteHref={quoteHref}
+      />
+
+      {judged.length > 0 && (
+        <>
+          <h2 className="mt-8 text-xl font-bold">Needs update</h2>
+          <NeedsUpdate
+            flags={needsUpdate(judged)}
+            brand={project.brandName}
+            quoteHref={quoteHref}
+          />
+        </>
+      )}
 
       <h2 className="mt-8 text-xl font-bold">Sources</h2>
       <Sources run={run} runSources={runSources} brand={project.brandName} />
@@ -95,11 +141,15 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
 
 type ClaimsProps = {
   run: Run;
-  runClaims: RunClaim[];
+  judged: JudgedClaim<CountedClaim>[];
+  isChecking: boolean;
   brand: string;
+  quoteHref: string;
 };
 
-function Claims({ run, runClaims, brand }: ClaimsProps) {
+const OUTCOMES: Outcome[] = ["Conflicting", "Inconclusive", "Confirmed"];
+
+function Claims({ run, judged, isChecking, brand, quoteHref }: ClaimsProps) {
   if (run.claimsStatus === "pending") {
     const checked = run.answers.filter((answer) => answer.claimsStatus !== "pending").length;
     return (
@@ -111,8 +161,7 @@ function Claims({ run, runClaims, brand }: ClaimsProps) {
   if (run.claimsStatus === "failed") {
     return <p className="text-red-700">Grouping claims failed: {run.claimsError}</p>;
   }
-  const counted = countClaims(runClaims, run.answers);
-  if (counted.length === 0) {
+  if (judged.length === 0) {
     return <p className="text-neutral-500">The answers state no facts about {brand}.</p>;
   }
 
@@ -121,53 +170,92 @@ function Claims({ run, runClaims, brand }: ClaimsProps) {
       <p className="mb-4 text-neutral-500">
         Facts about {brand} that the answers state, and how many answers of each model state each
         one, out of the answers checked for claims. An answer is unsure when it presents the fact as
-        uncertain, disputed or out of date. Open a claim to see where each answer says it.
+        uncertain, disputed or out of date. A claim is confirmed or conflicting by what {brand}
+        &apos;s own pages say about it, or by other sites when its own pages settle nothing. Open a
+        claim to see where each answer says it and what each page says.
       </p>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col" className="py-2 pr-4 text-left">
-              Claim
+      {isChecking && (
+        <>
+          <p className="text-neutral-500">Checking the claims against the pages…</p>
+          <ClaimTable claims={judged} quoteHref={quoteHref} label="All" />
+        </>
+      )}
+      {!isChecking &&
+        OUTCOMES.map((outcome) => {
+          const grouped = judged.filter((claim) => claim.outcome === outcome);
+          return (
+            <details key={outcome} open={outcome === "Conflicting"} className="mt-2">
+              <summary className="cursor-pointer font-bold">
+                {outcome}: {grouped.length} {grouped.length === 1 ? "claim" : "claims"}
+              </summary>
+              {grouped.length > 0 && (
+                <ClaimTable claims={grouped} quoteHref={quoteHref} label={outcome} />
+              )}
+            </details>
+          );
+        })}
+    </>
+  );
+}
+
+type ClaimTableProps = {
+  claims: JudgedClaim<CountedClaim>[];
+  quoteHref: string;
+  label: string;
+};
+
+function ClaimTable({ claims, quoteHref, label }: ClaimTableProps) {
+  return (
+    <table aria-label={`${label} claims`} className="mt-2">
+      <thead>
+        <tr>
+          <th scope="col" className="py-2 pr-4 text-left">
+            Claim
+          </th>
+          {trackedModels.map((model) => (
+            <th key={model.id} scope="col" className="px-4 py-2 text-left">
+              {model.name}
             </th>
-            {trackedModels.map((model) => (
-              <th key={model.id} scope="col" className="px-4 py-2 text-left">
-                {model.name}
-              </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {claims.map((claim) => (
+          <tr key={claim.id} className="border-t border-neutral-300 align-top">
+            <td className="py-2 pr-4">
+              <details>
+                <summary className="cursor-pointer">{claim.text}</summary>
+                <h4 className="mt-2 font-bold">What the answers say</h4>
+                <ul className="mt-2 grid gap-2">
+                  {claim.mentions.map((mention) => (
+                    <li key={mention.mentionId}>
+                      <blockquote className="border-l-4 border-neutral-300 pl-3">
+                        {mention.quote}
+                      </blockquote>
+                      <p className="text-neutral-500">
+                        {modelName(mention.trackedModel)} · {mention.promptText}
+                        {mention.unsure && " · unsure"}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+                <PagesSay
+                  sources={claim.sources}
+                  silentSources={claim.silentSources}
+                  quoteHref={quoteHref}
+                />
+              </details>
+            </td>
+            {claim.perModel.map(({ stated, unsure, checked }, index) => (
+              <td key={trackedModels[index].id} className="px-4 py-2 whitespace-nowrap">
+                {stated} of {checked}
+                {unsure > 0 && ` · ${unsure} unsure`}
+              </td>
             ))}
           </tr>
-        </thead>
-        <tbody>
-          {counted.map((claim) => (
-            <tr key={claim.id} className="border-t border-neutral-300 align-top">
-              <td className="py-2 pr-4">
-                <details>
-                  <summary className="cursor-pointer">{claim.text}</summary>
-                  <ul className="mt-2 grid gap-2">
-                    {claim.mentions.map((mention) => (
-                      <li key={mention.mentionId}>
-                        <blockquote className="border-l-4 border-neutral-300 pl-3">
-                          {mention.quote}
-                        </blockquote>
-                        <p className="text-neutral-500">
-                          {modelName(mention.trackedModel)} · {mention.promptText}
-                          {mention.unsure && " · unsure"}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              </td>
-              {claim.perModel.map(({ stated, unsure, checked }, index) => (
-                <td key={trackedModels[index].id} className="px-4 py-2 whitespace-nowrap">
-                  {stated} of {checked}
-                  {unsure > 0 && ` · ${unsure} unsure`}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -235,7 +323,15 @@ function SourceList({ title, sources }: { title: string; sources: Source[] }) {
 function sourceState(source: Source) {
   if (source.status === "pending") return "Reading…";
   if (source.status === "failed") return `Not read: ${source.error}`;
-  return [source.title, source.published ?? "no date"].filter(Boolean).join(" · ");
+  return [source.title, source.published ?? "no date", checkState(source)]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function checkState(source: Source) {
+  if (source.checkStatus === "pending") return "Checking…";
+  if (source.checkStatus === "failed") return `Not checked: ${source.checkError}`;
+  if (source.checkStatus === "skipped") return "Not checked: does not name the brand";
 }
 
 type AnswerProps = {

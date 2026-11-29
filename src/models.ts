@@ -12,6 +12,11 @@ export const internalModel: InternalModel = {
   providerOptions: { anthropic: { effort: "medium" } satisfies AnthropicLanguageModelOptions },
 };
 
+export const judgeModel: InternalModel = {
+  model: anthropic("claude-haiku-5-5"),
+  providerOptions: { anthropic: { effort: "high" } satisfies AnthropicLanguageModelOptions },
+};
+
 export type FakeAnswer = { text: string; sources?: string[]; citations?: string[] };
 
 export function fakeModel({ text, sources = [], citations = [] }: FakeAnswer) {
