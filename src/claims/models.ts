@@ -7,7 +7,7 @@ import savedClaims from "./fake-claims.json" with { type: "json" };
 export type ClaimsModel = Pick<Parameters<typeof generateText>[0], "model" | "providerOptions">;
 
 export const claimsModel: ClaimsModel = {
-  model: anthropic("claude-sonnet-5-5"),
+  model: anthropic("claude-haiku-5-5"),
   providerOptions: { anthropic: { effort: "medium" } satisfies AnthropicLanguageModelOptions },
 };
 
@@ -98,9 +98,13 @@ Set \`unsure\` to true when the answer presents the fact as uncertain, disputed 
 
 For each claim, copy as \`quote\` the shortest passage of the answer that states the fact, in whole words, character for character, including any markdown. It is checked against the answer and shown as the claim's source.
 
-If the answer states no such facts about ${brand}, return an empty list.`;
+If the answer states no such facts about ${brand}, return an empty list.
+
+Think the problem through before you answer.`;
 
 const groupingInstructions = (brand: string) => `\
 Each numbered line is a claim about ${brand}, taken from several AI answers. Group the claims that a reader would take as the same statement, however they are worded, so that ${brand} sees how many answers make each statement.
 
-Claims belong together when they say the same thing about the same subject, such as the same product or plan, even if one adds a detail that does not change it: "the standing desk costs €489" and "the standing desk costs about €489 in the online shop" go together. Claims with different values always stay apart, because that is where answers disagree: "the standing desk costs €489" and "the standing desk costs €529" go in separate groups, and so do claims with the same value about different subjects. A claim with no equal is a group of its own. Put every claim number in exactly one group.`;
+Claims belong together when they say the same thing about the same subject, such as the same product or plan, even if one adds a detail that does not change it: "the standing desk costs €489" and "the standing desk costs about €489 in the online shop" go together. Claims with different values always stay apart, because that is where answers disagree: "the standing desk costs €489" and "the standing desk costs €529" go in separate groups, and so do claims with the same value about different subjects. A claim with no equal is a group of its own. Put every claim number in exactly one group.
+
+Think the problem through before you answer.`;

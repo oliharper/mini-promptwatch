@@ -20,7 +20,7 @@ Out of the box the answers come from fake models: no keys, no cost. To get real 
 | `claude` | Claude Haiku with web search stands in for both tracked models.               | `ANTHROPIC_API_KEY`                       |
 | `live`   | GPT-6.2 Sol and Gemini 4 Hydrogen with web search, through Vercel AI Gateway. | `AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY` |
 
-In `claude` and `live` modes, Claude Sonnet reads the claims about the brand out of every answer. In `fake` mode the saved answers describe tools such as Peec AI, so a project with the brand Peec AI shows their claims.
+In `claude` and `live` modes, Claude Haiku reads the claims about the brand out of every answer. In `fake` mode the saved answers describe tools such as Peec AI, so a project with the brand Peec AI shows their claims.
 
 ## Develop
 
