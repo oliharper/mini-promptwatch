@@ -91,9 +91,7 @@ type ClaimsProps = {
 
 function Claims({ run, runClaims, brand }: ClaimsProps) {
   if (run.claimsStatus === "pending") {
-    const checked = run.answers.filter(
-      (answer) => answer.status === "failed" || answer.claimsStatus !== "pending",
-    ).length;
+    const checked = run.answers.filter((answer) => answer.claimsStatus !== "pending").length;
     return (
       <p className="text-neutral-500">
         Finding claims about {brand}… {checked} of {run.answers.length} answers checked.

@@ -104,7 +104,7 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 ## Grouping starts once, after the last extraction
 
-- **Chose:** the transaction that finishes an answer's claims, or fails the answer, locks the run row and counts the answers still waiting for claims. Only the one that counts none queues the grouping. The lock makes the last two wait for each other, so the second one sees the first. The model call happens before this short transaction, so waiting never repeats a paid call. A failed answer or a failed extraction does not hold up the others.
+- **Chose:** the transaction that finishes an answer's claims, or fails the answer (which fails its claims too), locks the run row and counts the answers still waiting for claims. Only the one that counts none queues the grouping. The lock makes the last two wait for each other, so the second one sees the first. The model call happens before this short transaction, so waiting never repeats a paid call. A failed answer or a failed extraction does not hold up the others.
 - **Costs:** the run row is locked for a moment each time an answer finishes.
 
 ## Claims are checked in code

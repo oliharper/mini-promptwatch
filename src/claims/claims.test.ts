@@ -3,7 +3,7 @@ import { db } from "../db/client.ts";
 import { createProject } from "../projects/projects.ts";
 import { getSender } from "../queue.ts";
 import { fakeModel } from "../runs/models.ts";
-import { getRun } from "../runs/runs.ts";
+import { getRun, processFailedAnswerJob } from "../runs/runs.ts";
 import { answers, runs } from "../runs/schema.ts";
 import {
   countClaims,
@@ -101,12 +101,13 @@ test("grouping is queued once, after the last answer's claims, and a failed answ
   const { runId, answerIds } = await runWith(
     answered(GPT, "Acme costs $10."),
     answered(GEMINI, "Acme costs $10."),
-    { trackedModel: GPT, status: "failed", text: null },
+    { trackedModel: GPT, status: "pending", text: null },
     answered(GEMINI, "Acme costs $10."),
   );
   const extract = extracting([{ claim: "Acme costs $10.", quote: "Acme costs $10." }]);
 
   await extractJob(answerIds[0], extract);
+  await processFailedAnswerJob({ data: { answerId: answerIds[2] }, sourceOutput: null });
   expect(await groupingJobs(runId)).toHaveLength(0);
   await Promise.all([extractJob(answerIds[1], extract), extractJob(answerIds[3], extract)]);
   expect(await groupingJobs(runId)).toHaveLength(1);

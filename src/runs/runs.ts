@@ -74,7 +74,7 @@ async function failAnswer(answerId: string, error: string | undefined) {
   await db.transaction(async (tx) => {
     const [failed] = await tx
       .update(answers)
-      .set({ status: "failed", error })
+      .set({ status: "failed", error, claimsStatus: "failed" })
       .where(and(eq(answers.id, answerId), eq(answers.status, "pending")))
       .returning({ runId: answers.runId });
     if (failed) await queueGroupingIfLast(tx, failed.runId);

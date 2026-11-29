@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { fromDrizzle, type Job, type JobWithMetadata } from "pg-boss";
 import { db, type Transaction } from "../db/client.ts";
 import { isNamed } from "../mentions/mentions.ts";
@@ -27,13 +27,7 @@ export async function queueGroupingIfLast(tx: Transaction, runId: string) {
   const [unfinished] = await tx
     .select({ id: answers.id })
     .from(answers)
-    .where(
-      and(
-        eq(answers.runId, runId),
-        ne(answers.status, "failed"),
-        eq(answers.claimsStatus, "pending"),
-      ),
-    )
+    .where(and(eq(answers.runId, runId), eq(answers.claimsStatus, "pending")))
     .limit(1);
   if (unfinished) return;
 
@@ -229,16 +223,13 @@ export async function getClaims(runId: string) {
 }
 
 type RunClaim = Awaited<ReturnType<typeof getClaims>>[number];
-type Answer = Pick<typeof answers.$inferSelect, "trackedModel" | "status" | "claimsStatus">;
+type Answer = Pick<typeof answers.$inferSelect, "trackedModel" | "claimsStatus">;
 
 export function countClaims(runClaims: RunClaim[], runAnswers: Answer[]) {
   const checkedByModel = trackedModels.map(
     (model) =>
       runAnswers.filter(
-        (answer) =>
-          answer.trackedModel === model.id &&
-          answer.status === "done" &&
-          answer.claimsStatus === "done",
+        (answer) => answer.trackedModel === model.id && answer.claimsStatus === "done",
       ).length,
   );
   const counted = runClaims.map((claim) => {
