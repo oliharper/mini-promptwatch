@@ -66,6 +66,7 @@ async function extractClaims(answerId: string, extract: Extract, abortSignal: Ab
       trackedModel: answers.trackedModel,
       claimsStatus: answers.claimsStatus,
       brand: projects.brandName,
+      otherNames: projects.otherNames,
     })
     .from(answers)
     .innerJoin(runs, eq(runs.id, answers.runId))
@@ -74,11 +75,11 @@ async function extractClaims(answerId: string, extract: Extract, abortSignal: Ab
   if (answer.claimsStatus !== "pending") return;
 
   const text = answer.text ?? "";
-  const found = isNamed(text, answer.brand)
+  const namesBrand = (text: string) => isNamed(text, answer.brand, ...answer.otherNames);
+  const found = namesBrand(text)
     ? await extract({ text, trackedModel: answer.trackedModel }, answer.brand, abortSignal)
     : [];
-  const isVerified = (claim: FoundClaim) =>
-    isQuoted(claim.quote, text) && isNamed(claim.claim, answer.brand);
+  const isVerified = (claim: FoundClaim) => isQuoted(claim.quote, text) && namesBrand(claim.claim);
   for (const claim of found.filter((claim) => !isVerified(claim))) {
     console.warn(`Dropped a claim of answer ${answerId}:`, claim);
   }

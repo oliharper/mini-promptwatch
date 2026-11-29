@@ -61,10 +61,10 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 ## Mentions are found by name
 
-- **Chose:** a brand counts as named when its name appears in the answer as a whole word, in any case, with any single character or none between the parts of the name, so "Otterly.AI", "OtterlyAI" and "otterly ai" all match. Links are removed first, so a name inside an address does not count.
-- **Turned down:** a plain substring (matches "Promptwatcher" and addresses); aliases typed by the user; a model call per answer.
-- **Costs:** a name that is also a common word gives false matches ("a profound shift" names Profound); "Prompt Watch" written apart is missed; a name that appears only as link text is missed.
-- **Revisit when:** misses start to matter; a list of aliases on the project is cheaper than asking a model. Phase 4 kept the name match even though a model now reads each answer for claims: the match is free, gives the same result every time and applies to old runs.
+- **Chose:** a brand counts as named when one of its names appears in the answer as a whole word, in any case, with any single character or none between the parts of the name, so "Otterly.AI", "OtterlyAI" and "otterly ai" all match. Links are removed first, so a name inside an address does not count. The brand's names are its name and the other names typed on the project, such as "Peec" for "Peec AI" or "Prompt Watch" for "Promptwatch": answers often shorten a name, and the saved GPT answer writes "Peec" alone 2 times out of 4. The same names decide whether an answer goes to claim extraction and whether a claim names the brand, so a short name loses neither visibility nor claims. A competitor has one name; typing its shortest form ("Otterly") also matches the longer ones ("Otterly.AI").
+- **Turned down:** a plain substring (matches "Promptwatcher" and addresses); a model call per answer; other names for competitors (the shortest form already covers most cases).
+- **Costs:** a name that is also a common word gives false matches ("a profound shift" names Profound), and an other name that is a common word adds more; a name that appears only as link text is missed. The claim instructions use only the brand's main name.
+- **Revisit when:** misses remain after other names are typed. Phase 4 kept the name match even though a model now reads each answer for claims: the match is free, gives the same result every time and applies to old runs.
 
 ## Visibility is computed, not stored
 
@@ -78,12 +78,12 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 - **Turned down:** counting a failed answer as "not named", which lowers visibility for an outage.
 - **Costs:** two models can have different bases when one of them failed; the counts show it.
 
-## Competitors are a list on the project
+## Other names and competitors are lists on the project
 
-- **Chose:** a text array on the project, typed as one comma-separated field (spaces and repeats dropped, at most 10). They can be changed on the project page; the brand name and website still cannot.
-- **Turned down:** a table of competitors; editing the whole project, since renaming the brand would change what past runs mean.
+- **Chose:** two text arrays on the project, each typed as one comma-separated field (spaces and repeats dropped, at most 10). Both can be changed on the project page and change the visibility of old runs too, since mentions are computed when a page renders; claims already read from old answers stay as they are. The brand name and website still cannot be changed.
+- **Turned down:** a table of competitors; editing the whole project, since renaming the brand would change what past runs mean. An other name only adds matches, so it does not.
 - **Costs:** a competitor has a name and nothing else.
-- **Revisit when:** a competitor needs its own data, such as a website or aliases.
+- **Revisit when:** a competitor needs its own data, such as a website or other names.
 
 ## Fake answers are saved real ones
 

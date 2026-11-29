@@ -29,6 +29,7 @@ async function projectWithPrompts(...texts: string[]) {
   const projectId = await createProject({
     brandName: "Acme",
     websiteUrl: "https://acme.example",
+    otherNames: [],
     competitors: [],
   });
   for (const text of texts) await addPrompt(projectId, { text });

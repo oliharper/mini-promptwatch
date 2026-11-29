@@ -22,9 +22,15 @@ const GEMINI = "google/gemini-4-hydrogen";
 
 type AnswerRow = Pick<typeof answers.$inferInsert, "trackedModel" | "status" | "text">;
 
+type Brand = { brandName: string; otherNames: string[] };
+
 async function runWith(...rows: AnswerRow[]) {
+  return runOf({ brandName: "Acme", otherNames: [] }, ...rows);
+}
+
+async function runOf(brand: Brand, ...rows: AnswerRow[]) {
   const projectId = await createProject({
-    brandName: "Acme",
+    ...brand,
     websiteUrl: "https://acme.example",
     competitors: [],
   });
@@ -99,6 +105,21 @@ test("an answer that does not name the brand is not sent to the model and has no
 
   expect(await getRun(projectId, runId)).toMatchObject({ claimsStatus: "done" });
   expect(await getClaims(runId)).toEqual([]);
+});
+
+test("an answer and a claim that use only another name of the brand count as naming it", async () => {
+  const { runId, answerIds } = await runOf(
+    { brandName: "Acme Labs", otherNames: ["Acme"] },
+    answered(GPT, "Acme costs $10."),
+  );
+
+  await extractJob(
+    answerIds[0],
+    extracting([{ claim: "Acme costs $10.", quote: "Acme costs $10.", unsure: false }]),
+  );
+  await groupJob(runId, grouping([]));
+
+  expect((await getClaims(runId)).map(({ text }) => text)).toEqual(["Acme costs $10."]);
 });
 
 test("grouping is queued once, after the last answer's claims, and a failed answer does not hold it up", async () => {

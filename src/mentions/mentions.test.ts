@@ -16,6 +16,12 @@ test("a name inside a longer word does not match", () => {
   expect(isNamed("Use Otterly for this.", "Otterly.AI")).toBe(false);
 });
 
+test("a brand counts as named when the answer uses any of its names", () => {
+  expect(isNamed("Peec is cheaper.", "Peec AI")).toBe(false);
+  expect(isNamed("Peec is cheaper.", "Peec AI", "Peec")).toBe(true);
+  expect(isNamed("Prompt Watch tracks ChatGPT.", "Promptwatch", "Prompt Watch")).toBe(true);
+});
+
 test("a name that appears only in links does not match", () => {
   expect(isNamed("See ([peec.ai](https://peec.ai/pricing)).", "Peec AI")).toBe(false);
   expect(isNamed("See https://otterly.ai/blog/promptwatch-alternatives", "Promptwatch")).toBe(
@@ -29,13 +35,15 @@ test("visibility counts per model only the answers received, not failed or waiti
     { trackedModel: GPT, status: "done", text: "Use Acme." },
     { trackedModel: GPT, status: "done", text: "Use Other." },
     { trackedModel: GPT, status: "failed", text: null },
-    { trackedModel: GEMINI, status: "done", text: "Use Acme or Rival." },
+    { trackedModel: GEMINI, status: "done", text: "Use Acme Labs or Rival." },
     { trackedModel: GEMINI, status: "pending", text: null },
   ];
 
-  expect(visibility(runAnswers, ["Acme", "Rival"])).toEqual([
+  expect(
+    visibility(runAnswers, [{ name: "Acme Labs", otherNames: ["Acme"] }, { name: "Rival" }]),
+  ).toEqual([
     {
-      name: "Acme",
+      name: "Acme Labs",
       perModel: [
         { named: 1, answered: 2 },
         { named: 1, answered: 1 },
