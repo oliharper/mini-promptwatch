@@ -185,8 +185,11 @@ type SourcesProps = {
 function Sources({ run, runSources, project }: SourcesProps) {
   const brand = project.brandName;
   const onBrandSite = (source: Source) => isOnSite(addressOf(source), project.websiteUrl);
-  if (run.claimsStatus !== "done") {
+  if (run.claimsStatus === "pending") {
     return <p className="text-neutral-500">Pages are chosen once the claims are found.</p>;
+  }
+  if (run.claimsStatus === "failed") {
+    return <p className="text-neutral-500">No claims, so no pages were chosen.</p>;
   }
   if (run.sourcesStatus === "pending") {
     return <p className="text-neutral-500">Choosing pages on {brand}&apos;s site…</p>;
@@ -195,7 +198,7 @@ function Sources({ run, runSources, project }: SourcesProps) {
     return <p className="text-red-700">Choosing pages failed: {run.sourcesError}</p>;
   }
   if (runSources.length === 0) {
-    return <p className="text-neutral-500">No claims to check, so no pages were read.</p>;
+    return <p className="text-neutral-500">No pages were read.</p>;
   }
 
   return (

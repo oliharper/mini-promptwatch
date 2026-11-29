@@ -167,7 +167,7 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 ## Which pages are read
 
-- **Chose:** the brand's pages picked for the run's claims, and every page cited by an answer that states claims. Candidates are the addresses on the brand's site, including its subdomains such as help. or docs., linked from the homepage or listed in its sitemaps (up to 10 sitemap files), the 200 shortest. Addresses lose their `#` part and `utm_` parameters (GPT adds `?utm_source=openai`), so a page is read once per run however it is cited.
+- **Chose:** the brand's pages picked for the run's claims, and every page cited by an answer that states claims. Candidates are the addresses on the brand's site, including its subdomains such as help. or docs., linked from the homepage or listed in its sitemaps (up to 10 sitemap files; one that does not answer is skipped), the 200 shortest. Addresses lose their `#` part and `utm_` parameters (GPT adds `?utm_source=openai`), so a page is read once per run however it is cited.
 - **Turned down:** a list of pages typed by the user; a second round of picking after reading.
 - **Costs:** a page whose address says nothing about its content is rarely picked; a page linked from nowhere and missing from the sitemaps is never a candidate.
 
@@ -199,5 +199,5 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 ## Fake pages are saved real ones
 
-- **Chose:** in fake mode the candidates, the pick and the pages come from `src/sources/fake-sources.json`: Peec AI's 200 addresses, the 15 pages Claude Haiku picked for them, and the text of those pages and of every page the fake answers cite, read by the same code.
+- **Chose:** in fake mode the pages come from `src/sources/fake-sources.json`: the 15 pages of Peec AI's site that Claude Haiku picked from its 200 addresses, offered as the only candidates and all kept, and the text of those pages and of every page the fake answers cite, read by the same code.
 - **Costs:** about 700 KB in the repository; fake mode reads the same pages for every project.

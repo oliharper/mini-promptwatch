@@ -44,13 +44,13 @@ export function pickWith(settings: ClaimsModel): PickSources {
   };
 }
 
-type Saved = { candidates: string[]; picked: string[]; sources: Record<string, PageResult> };
+type Saved = { picked: string[]; sources: Record<string, PageResult> };
 
 const saved = savedPages as unknown as Saved;
 
-const fakeFind: FindCandidates = async () => saved.candidates;
+const fakeFind: FindCandidates = async () => saved.picked;
 
-const fakePick: PickSources = async (_claims, urls) => saved.picked.map((url) => urls.indexOf(url));
+const fakePick: PickSources = async (_claims, urls) => [...urls.keys()];
 
 const fakeRead: Read = async (url) =>
   saved.sources[url] ?? { finalUrl: url, status: "failed", error: "Not saved for fake mode" };

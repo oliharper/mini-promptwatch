@@ -13,11 +13,15 @@ const headers = {
   "accept-language": "en-US,en;q=0.9",
 };
 
-export async function fetchPage(url: string, abortSignal: AbortSignal) {
-  const response = await fetch(url, {
+export function request(url: string, abortSignal: AbortSignal) {
+  return fetch(url, {
     headers,
     signal: AbortSignal.any([abortSignal, AbortSignal.timeout(15_000)]),
   });
+}
+
+export async function fetchPage(url: string, abortSignal: AbortSignal) {
+  const response = await request(url, abortSignal);
   if (response.status >= 500 || response.status === 429) {
     throw new Error(`HTTP ${response.status}`);
   }

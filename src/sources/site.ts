@@ -1,5 +1,5 @@
 import { DOMParser, parseHTML } from "linkedom";
-import { fetchPage } from "./reading.ts";
+import { fetchPage, request } from "./reading.ts";
 
 const MAX_CANDIDATES = 200;
 const MAX_SITEMAPS = 10;
@@ -42,7 +42,7 @@ function linksIn(html: string, baseUrl: string) {
 }
 
 async function sitemapUrls(website: string, abortSignal: AbortSignal) {
-  const robots = await fetchPage(new URL("/robots.txt", website).href, abortSignal);
+  const robots = await request(new URL("/robots.txt", website).href, abortSignal);
   const listed = robots.ok
     ? [...(await robots.text()).matchAll(/^sitemap:\s*(\S+)/gim)].map((match) => match[1])
     : [];
@@ -50,7 +50,7 @@ async function sitemapUrls(website: string, abortSignal: AbortSignal) {
 
   const urls: string[] = [];
   for (let index = 0; index < Math.min(queue.length, MAX_SITEMAPS); index++) {
-    const response = await fetchPage(queue[index], abortSignal);
+    const response = await request(queue[index], abortSignal);
     if (!response.ok) continue;
     const xml = new DOMParser().parseFromString(await response.text(), "text/xml");
     const locations = [...xml.querySelectorAll("loc")].map((loc) => loc.textContent.trim());
