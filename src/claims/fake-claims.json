@@ -1,27 +1,27 @@
 {
   "openai/gpt-6.2-sol": [
     {
-      "claim": "Peec AI costs $95 per month.",
-      "quote": "**$95/month** for 50 prompts checked daily on **three** engines",
+      "claim": "Peec AI costs $95/month for its plan with 50 prompts.",
+      "quote": "**$95/month** for 50 prompts checked daily on **three** engines.",
       "unsure": false
     },
     {
       "claim": "Peec AI's $95/month plan includes 50 prompts.",
-      "quote": "**$95/month** for 50 prompts checked daily on **three** engines",
+      "quote": "**$95/month** for 50 prompts checked daily on **three** engines.",
       "unsure": false
     },
     {
       "claim": "Peec AI checks prompts daily.",
-      "quote": "**$95/month** for 50 prompts checked daily on **three** engines",
+      "quote": "50 prompts checked daily on **three** engines.",
       "unsure": false
     },
     {
       "claim": "Peec AI's $95/month plan covers three AI engines.",
-      "quote": "**$95/month** for 50 prompts checked daily on **three** engines",
+      "quote": "50 prompts checked daily on **three** engines.",
       "unsure": false
     },
     {
-      "claim": "Peec AI tracks mentions.",
+      "claim": "Peec AI tracks brand mentions.",
       "quote": "Tracks mentions, sentiment, share of voice, and cited sources.",
       "unsure": false
     },
@@ -39,76 +39,61 @@
       "claim": "Peec AI tracks cited sources.",
       "quote": "Tracks mentions, sentiment, share of voice, and cited sources.",
       "unsure": false
+    },
+    {
+      "claim": "Peec AI covers ChatGPT, Gemini and Perplexity.",
+      "quote": "A good fit if ChatGPT, Gemini, and Perplexity are your priorities.",
+      "unsure": false
+    },
+    {
+      "claim": "Peec AI supports competitor benchmarking, tracking how AI assistants describe a brand versus competitors.",
+      "quote": "Tracking how assistants describe you versus competitors",
+      "unsure": false
     }
   ],
   "google/gemini-4-hydrogen": [
     {
-      "claim": "Peec AI tracks visibility daily.",
-      "quote": "Tracks visibility, brand position, and sentiment daily",
-      "unsure": false
-    },
-    {
-      "claim": "Peec AI tracks brand position.",
-      "quote": "Tracks visibility, brand position, and sentiment daily",
-      "unsure": false
-    },
-    {
-      "claim": "Peec AI tracks sentiment.",
-      "quote": "Tracks visibility, brand position, and sentiment daily",
-      "unsure": false
-    },
-    {
-      "claim": "Peec AI highlights which sources AI models are citing.",
-      "quote": "highlights which sources AI models are citing",
-      "unsure": false
-    },
-    {
-      "claim": "Peec AI features a native MCP server.",
-      "quote": "features a native MCP server",
-      "unsure": false
-    },
-    {
-      "claim": "Peec AI Starter plan costs $95/month.",
+      "claim": "Peec AI's Starter plan costs $95/month.",
       "quote": "Starts at **$95/month** (Starter: 50 prompts, 3 models)",
       "unsure": false
     },
     {
-      "claim": "Peec AI Starter plan includes 50 prompts.",
+      "claim": "Peec AI's Starter plan includes 50 prompts.",
       "quote": "Starts at **$95/month** (Starter: 50 prompts, 3 models)",
       "unsure": false
     },
     {
-      "claim": "Peec AI Starter plan includes 3 models.",
+      "claim": "Peec AI's Starter plan includes 3 AI models.",
       "quote": "Starts at **$95/month** (Starter: 50 prompts, 3 models)",
       "unsure": false
     },
     {
-      "claim": "Peec AI Pro plan costs $245/month.",
+      "claim": "Peec AI's Pro plan costs $245/month.",
       "quote": "**$245/month** (Pro: 150 prompts, 3 models)",
       "unsure": false
     },
     {
-      "claim": "Peec AI Pro plan includes 150 prompts.",
+      "claim": "Peec AI's Pro plan includes 150 prompts.",
       "quote": "**$245/month** (Pro: 150 prompts, 3 models)",
       "unsure": false
     },
     {
-      "claim": "Peec AI Pro plan includes 3 models.",
+      "claim": "Peec AI's Pro plan includes 3 AI models.",
       "quote": "**$245/month** (Pro: 150 prompts, 3 models)",
       "unsure": false
     },
     {
-      "claim": "Peec AI Advanced plan costs $495/month.",
+      "claim": "Peec AI's Advanced plan costs $495/month.",
       "quote": "**$495/month** (Advanced: 350 prompts, 3 models)",
       "unsure": false
     },
     {
-      "claim": "Peec AI Advanced plan includes 350 prompts.",
+      "claim": "Peec AI's Advanced plan includes 350 prompts.",
       "quote": "**$495/month** (Advanced: 350 prompts, 3 models)",
       "unsure": false
     },
     {
-      "claim": "Peec AI Advanced plan includes 3 models.",
+      "claim": "Peec AI's Advanced plan includes 3 AI models.",
       "quote": "**$495/month** (Advanced: 350 prompts, 3 models)",
       "unsure": false
     },
@@ -118,7 +103,22 @@
       "unsure": false
     },
     {
-      "claim": "Peec AI standard plans are capped at 3 AI models, with additional models costing extra.",
+      "claim": "Peec AI tracks visibility, brand position and sentiment daily.",
+      "quote": "Tracks visibility, brand position, and sentiment daily",
+      "unsure": false
+    },
+    {
+      "claim": "Peec AI highlights which sources AI models are citing.",
+      "quote": "highlights which sources AI models are citing",
+      "unsure": false
+    },
+    {
+      "claim": "Peec AI has a native MCP server.",
+      "quote": "features a native MCP server",
+      "unsure": false
+    },
+    {
+      "claim": "Peec AI's standard plans cap tracking at 3 AI models, with additional models costing extra.",
       "quote": "Standard plans cap you at 3 AI models (you have to pay extra for additional models",
       "unsure": false
     },

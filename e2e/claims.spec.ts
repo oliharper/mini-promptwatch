@@ -14,13 +14,13 @@ test("a run lists the facts the answers state about the brand, with counts per m
 
   const claim = (text: string) => page.getByRole("row").filter({ hasText: text });
   await expect(claim("Peec AI tracks sentiment.").getByRole("cell")).toHaveText(
-    [/^Peec AI tracks sentiment\./, "1 of 1", "1 of 1"],
+    [/^Peec AI tracks sentiment\./, "1 of 1", "0 of 1"],
     { timeout: 20_000 },
   );
-  const proPrice = claim("Peec AI Pro plan costs $245/month.");
-  await expect(proPrice.getByRole("cell")).toHaveText([/^Peec AI Pro plan/, "0 of 1", "1 of 1"]);
+  const proPrice = claim("Peec AI's Pro plan costs $245/month.");
+  await expect(proPrice.getByRole("cell")).toHaveText([/^Peec AI's Pro plan/, "0 of 1", "1 of 1"]);
 
-  await proPrice.getByText("Peec AI Pro plan costs $245/month.").click();
+  await proPrice.getByText("Peec AI's Pro plan costs $245/month.").click();
   await expect(proPrice.getByRole("blockquote")).toHaveText(
     "**$245/month** (Pro: 150 prompts, 3 models)",
   );

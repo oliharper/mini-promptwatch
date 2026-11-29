@@ -75,7 +75,7 @@ const groupSameText: Group = async (claims) => [
 ];
 
 const extractionInstructions = (brand: string) => `\
-You read an answer that an AI assistant gave to a person, and list the facts it states about ${brand}, so that each one can later be checked against ${brand}'s own website.
+You read an answer that an AI assistant gave to a person, and list the facts it states about ${brand}, so that each one can later be checked against ${brand}'s own website and ${brand} sees where AI assistants are wrong about it.
 
 A fact here is something ${brand}'s website could confirm or refute: what ${brand} offers, what it costs, what it includes, where and how it is available, and facts about the company itself.
 
@@ -88,19 +88,19 @@ Leave out:
 
 The answer may be prose, analysis, a list or a table. A fact counts wherever the answer states it, even inside reasoning such as "B is cheaper at $15 a month".
 
-Each claim:
-- states exactly one fact with one value. Where the answer lists several items, such as features, products or places, write one claim per item: "the standing desk costs €489 and comes in four colours" is two claims, and "ships to France, Spain and Italy" is three;
-- names ${brand} and keeps a condition only when the fact would be wrong without it, such as which product or plan it is about, or the billing period when the answer gives different prices for each; it leaves out other qualifiers;
+Each claim gets one verdict from the website, confirmed or contradicted, and a claim that holds two facts cannot get one when one part is right and the other wrong. So each claim:
+- states exactly one fact with one value: split wherever one part could be true while the other is false. Where the answer lists several items, such as features, products or places, write one claim per item: "the standing desk costs €489 and comes in four colours" is two claims, and "ships to France, Spain and Italy" is three. Keep together what is only true or false as a whole, such as "delivery is free on orders over €100";
+- is read later without the answer, next to claims from other answers, so it names ${brand} and keeps a condition only when the fact would be wrong without it, such as which product or plan it is about, or the billing period when the answer gives different prices for each; it leaves out other qualifiers;
 - says only what the answer states; something it only implies, such as a feature guessed from who a product suits, is left out, not marked unsure;
 - is one short, plain sentence in your own words, however the answer is written, and states the fact plainly even when the answer is unsure of it.
 
-Set \`unsure\` to true when the answer presents the fact as uncertain, disputed or out of date, such as "one review says there is a free trial"; otherwise set it to false.
+Set \`unsure\` to true when the answer presents the fact as uncertain, disputed or out of date, such as "one review says there is a free trial", so that ${brand} sees it as a doubt rather than a statement; otherwise set it to false.
 
-For each claim, copy as \`quote\` the shortest passage of the answer that states the fact, in whole words, character for character, including any markdown.
+For each claim, copy as \`quote\` the shortest passage of the answer that states the fact, in whole words, character for character, including any markdown. It is checked against the answer and shown as the claim's source.
 
 If the answer states no such facts about ${brand}, return an empty list.`;
 
 const groupingInstructions = (brand: string) => `\
-Each numbered line is a claim about ${brand}, taken from several AI answers. Group the claims that a reader would take as the same statement, however they are worded.
+Each numbered line is a claim about ${brand}, taken from several AI answers. Group the claims that a reader would take as the same statement, however they are worded, so that ${brand} sees how many answers make each statement.
 
 Claims belong together when they say the same thing about the same subject, such as the same product or plan, even if one adds a detail that does not change it: "the standing desk costs €489" and "the standing desk costs about €489 in the online shop" go together. Claims with different values always stay apart, because that is where answers disagree: "the standing desk costs €489" and "the standing desk costs €529" go in separate groups, and so do claims with the same value about different subjects. A claim with no equal is a group of its own. Put every claim number in exactly one group.`;
