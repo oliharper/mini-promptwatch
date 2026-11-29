@@ -5,6 +5,7 @@ import { getSender } from "../queue.ts";
 import { fakeModel } from "../runs/models.ts";
 import { getRun, processFailedAnswerJob } from "../runs/runs.ts";
 import { answers, runs } from "../runs/schema.ts";
+import { PICK_QUEUE, type PickJob } from "../sources/sources.ts";
 import {
   countClaims,
   getClaims,
@@ -61,6 +62,11 @@ async function groupingJobs(runId: string) {
   return boss.findJobs<GroupJob>(GROUP_QUEUE, { data: { runId } });
 }
 
+async function pickingJobs(runId: string) {
+  const boss = await getSender();
+  return boss.findJobs<PickJob>(PICK_QUEUE, { data: { runId } });
+}
+
 const extracting = (claims: FoundClaim[]) =>
   extractWith({ model: fakeModel({ text: JSON.stringify({ claims }) }) });
 
@@ -97,14 +103,18 @@ test("claims are kept with their quotes, unless the quote is not in the answer o
   ]);
 });
 
-test("an answer that does not name the brand is not sent to the model and has no claims", async () => {
+test("an answer that does not name the brand is not sent to the model and has no claims, so no pages are read", async () => {
   const { projectId, runId, answerIds } = await runWith(answered(GPT, "Try Rival, it costs $5."));
 
   await extractJob(answerIds[0], notCalled);
   await groupJob(runId, notCalled);
 
-  expect(await getRun(projectId, runId)).toMatchObject({ claimsStatus: "done" });
+  expect(await getRun(projectId, runId)).toMatchObject({
+    claimsStatus: "done",
+    sourcesStatus: "done",
+  });
   expect(await getClaims(runId)).toEqual([]);
+  expect(await pickingJobs(runId)).toHaveLength(0);
 });
 
 test("an answer and a claim that use only another name of the brand count as naming it", async () => {
@@ -143,7 +153,7 @@ test("grouping is queued once, after the last answer's claims, and a failed answ
   expect(await groupingJobs(runId)).toHaveLength(1);
 });
 
-test("equal claims are grouped and counted once per answer for each model, as unsure only when the answer is never sure of it", async () => {
+test("equal claims are grouped and counted once per answer for each model, as unsure only when the answer is never sure of it, and their pages are picked next", async () => {
   const { projectId, runId, answerIds } = await runWith(
     answered(GPT, "Acme costs $10. Acme costs $10 a month."),
     answered(GPT, "Acme costs $10 per month."),
@@ -168,6 +178,7 @@ test("equal claims are grouped and counted once per answer for each model, as un
   );
 
   await groupJob(runId, grouping([[0, 1, 2], [2], [7]]));
+  expect(await pickingJobs(runId)).toHaveLength(1);
 
   const run = await getRun(projectId, runId);
   const counted = countClaims(await getClaims(runId), run?.answers ?? []);
