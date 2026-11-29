@@ -64,7 +64,7 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 - **Chose:** a brand counts as named when its name appears in the answer as a whole word, in any case, with any single character or none between the parts of the name, so "Otterly.AI", "OtterlyAI" and "otterly ai" all match. Links are removed first, so a name inside an address does not count.
 - **Turned down:** a plain substring (matches "Promptwatcher" and addresses); aliases typed by the user; a model call per answer.
 - **Costs:** a name that is also a common word gives false matches ("a profound shift" names Profound); "Prompt Watch" written apart is missed; a name that appears only as link text is missed.
-- **Revisit when:** a model reads each answer for claims (phase 4); the same call can decide whether the brand is named.
+- **Revisit when:** misses start to matter; a list of aliases on the project is cheaper than asking a model. Phase 4 kept the name match even though a model now reads each answer for claims: the match is free, gives the same result every time and applies to old runs.
 
 ## Visibility is computed, not stored
 
@@ -89,3 +89,65 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 - **Chose:** fake mode answers with a real GPT and Gemini answer saved from a live run (`src/runs/fake-answers.json`, text and cited pages), so tests and a free demo work on real text.
 - **Costs:** every prompt gets the same answer in fake mode.
+
+## A claim is a fact the brand's own site can decide
+
+- **Chose:** a claim is a fact about the brand that its own website could confirm or refute: what it offers, what it costs, what it includes, where and how it is available, facts about the company. The instructions name no kind of business, so the same text works for software, hardware or services; their examples use a brand with a few products. Each claim holds one fact, because it gets one verdict and a claim with two facts can be half right ("the standing desk costs €489 and comes in four colours" is two claims, and a list of three items is three) and keeps a condition only when the fact is wrong without it, such as the plan or the billing period, so qualifiers do not multiply claims. A fact counts wherever the answer states it, also inside reasoning or a table; a fact the answer only implies is left out. The quote is the shortest passage that states the fact.
+- **Turned down:** opinions ("best for small teams"), rankings and comparisons, claims about competitors, advice. The brand's pages cannot decide them, so they would only ever be inconclusive. Quoting the whole sentence or list item: easier to read, but the same long passage is copied for every claim in it, which doubled the cost of an extraction. Giving only the reason for one fact per claim, without the rule and its examples: Claude Sonnet then kept about one claim in six as a list. With the reason next to the rule and examples it was about one in twenty.
+- **Costs:** a comparison a buyer reads ("cheaper than Otterly") is not checked; only the fact about the brand inside it is kept. Quotes are sometimes cut mid-phrase ("**$245/month** (Pro").
+
+## A claim the answer is unsure of is kept and marked
+
+- **Chose:** each claim of an answer carries `unsure`, set when the answer presents the fact as uncertain, disputed or out of date ("one review says there is a free trial"). The claim itself states the fact plainly, so it groups with the answers that assert it. A count shows how many of the answers are unsure ("2 of 3 · 1 unsure"); an answer that both asserts and doubts a claim counts as sure. A later accuracy score can leave unsure claims out, since the answer did not assert them.
+- **Turned down:** leaving such facts out (the buyer still reads them); keeping them as separate claims (the same fact in two rows).
+- **Costs:** whether an answer is unsure is the model's judgement.
+
+## Claims are read from each answer as it arrives
+
+- **Chose:** saving an answer queues the extraction of its claims in the same transaction. An answer that does not name the brand (the same name match as visibility) is marked done without a model call. Extraction retries and fails like answers do: twice, then its dead letter queue marks it failed, and the answer shows the error.
+- **Turned down:** a button after the run (an extra click and a run that is finished but not checked); extraction inside the answer job (a failed extraction would look like a failed answer); one call for all answers of a run (a long input misses more claims, and a retry pays for every answer).
+- **Costs:** every run pays for its claims; two more queues, each with a dead letter queue.
+
+## Grouping starts once, after the last extraction
+
+- **Chose:** the transaction that finishes an answer's claims, or fails the answer (which fails its claims too), locks the run row and counts the answers still waiting for claims. Only the one that counts none queues the grouping. The lock makes the last two wait for each other, so the second one sees the first. The model call happens before this short transaction, so waiting never repeats a paid call. A failed answer or a failed extraction does not hold up the others.
+- **Costs:** the run row is locked for a moment each time an answer finishes.
+
+## Claims are checked in code
+
+- **Chose:** a claim is kept only if its quote appears in the answer (after spaces, quotes, dashes and markdown asterisks are evened out) and the claim names the brand. Dropped claims are written to the worker log. A claim the grouping leaves out becomes its own group; a claim it places twice stays in the first group.
+- **Turned down:** keeping such claims marked as unverified. A claim without its source in the answer may have been made up by the extraction.
+- **Costs:** a true claim with a sloppy quote is lost.
+- **Revisit when:** more than 1 claim in 20 is dropped; even out more characters.
+
+## Equal claims are what a reader takes as the same statement
+
+- **Chose:** one model call groups all claims of a run. Claims that say the same thing about the same subject are one group, even if one adds a detail that does not change it ("costs $95" and "costs $95 with monthly billing"); different values stay apart ("$95" and "$89"), so a later check can show the conflict, and so does the same value for a different plan or product. The model returns only the claim numbers of each group, and a group takes the wording of its first claim, so the model writes no new text. Groups belong to one run; a new run groups its own claims.
+- **Turned down:** grouping only claims that are true in exactly the same cases (it split one statement into rows over details a brand manager does not care about); embeddings with a similarity threshold ("Starter costs $95" and "Pro costs $245" sit close together and would merge); grouping each answer's claims into the existing groups as they arrive (needs the grouping of a run to run one at a time).
+- **Costs:** grouping waits for the last answer. A question that asks for detail still gives many rows: two answers on a SaaS brand's plans gave about 50; putting what needs attention first is the page's job once claims are checked.
+- **Revisit when:** a run has around 100 answers; split the grouping.
+
+## Claims are stored, counts are computed
+
+- **Chose:** each claim an answer states is stored with its quote, linked to its group; each answer and each run store the status of their claims. The counts per model are computed when the run page renders. A count is the number of answers that state the claim, out of the answers checked for claims, so an answer that says the same thing twice counts once.
+- **Costs:** unlike mentions, claims of old runs do not change when the instructions improve.
+
+## Fake claims are saved real ones
+
+- **Chose:** in fake mode the extraction returns the claims Claude Sonnet found in the saved fake answers for the brand Peec AI (`src/claims/fake-claims.json`), and the grouping puts claims with the same wording together. The code checks still run on them.
+- **Costs:** fake mode shows claims only for a project whose brand is Peec AI, and it never groups claims of different models.
+
+## Claims are read by Claude Sonnet 5.5
+
+- **Chose:** Claude Sonnet 5.5 at medium effort for both the extraction and the grouping (`claimsModel` in `src/claims/models.ts`). Of two models that both do the job, the cheaper one wins.
+- **Turned down:** Claude Opus 5.5 at medium effort. Both were compared on the same five answers: the two saved fake answers, two Claude Haiku answers to "How much does Peec AI cost and what does each plan include?" and one Claude Haiku answer about Jackery power stations. With the final instructions both split lists, keep only the conditions that matter, mark the same facts unsure, leave out the competitor and group the same claims together. Opus splits lists more reliably: in three repeats on the saved Gemini answer Sonnet left 2 of about 16 claims holding two facts ("capped at 3 AI models, with additional models costing extra"), Opus none.
+
+  |                     | Sonnet 5.5 | Opus 5.5 |
+  | ------------------- | ---------- | -------- |
+  | Cost per answer     | ~$0.017    | ~$0.033  |
+  | Grouping of a run   | ~$0.008    | ~$0.035  |
+  | Dropped by the code | 0          | 0        |
+  | Seconds per answer  | 4–19       | 5–30     |
+
+- **Costs:** about 1 claim in 20 still holds two facts, more on answers full of lists, and such a claim will get a less clean verdict. About $0.23 for the claims of a 6-prompt run, instead of $0.43, next to about $1 for the answers.
+- **Revisit when:** claims that hold two facts give wrong verdicts once claims are checked against the site, or the eval set measures both on labelled answers; switching is one line.
