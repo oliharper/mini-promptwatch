@@ -9,7 +9,7 @@ import { trackedModels } from "#runs/models.ts";
 import { runs } from "#runs/schema.ts";
 import type { Source } from "#sources/sources.ts";
 import { sources } from "#sources/schema.ts";
-import type { Judge, Quoted } from "./models.ts";
+import type { Checked, Judge } from "./models.ts";
 import { evidence } from "./schema.ts";
 
 export const CHECK_QUEUE = "check-source";
@@ -64,22 +64,16 @@ async function checkSource(sourceId: string, judge: Judge, abortSignal: AbortSig
     .where(eq(claims.runId, source.runId))
     .orderBy(asc(claims.id));
   const text = source.text ?? "";
-  const { evidence: quoted, cost } = await judge(
+  const checked = await judge(
     runClaims.map((claim) => claim.text),
     { url: source.url, title: source.title, text },
     source.brand,
     abortSignal,
   );
-  const isVerified = ({ claim, quote }: Quoted) =>
-    claim >= 0 &&
-    claim < runClaims.length &&
-    quote !== "" &&
-    !quote.includes("\n") &&
-    text.includes(quote);
-  for (const quote of quoted.filter((quote) => !isVerified(quote))) {
-    console.warn(`Dropped a quote of source ${sourceId}:`, quote);
-  }
-  const rows = quoted.filter(isVerified).map(({ claim, quote, stance }) => ({
+  const { missing, kept, dropped } = readCheck(checked.claims, runClaims.length, text);
+  if (missing.length > 0) throw new Error(`The check left out claims ${missing.join(", ")}`);
+  for (const quote of dropped) console.warn(`Dropped a quote of source ${sourceId}:`, quote);
+  const rows = kept.map(({ claim, quote, stance }) => ({
     sourceId,
     claimId: runClaims[claim].id,
     quote,
@@ -93,9 +87,30 @@ async function checkSource(sourceId: string, judge: Judge, abortSignal: AbortSig
       .where(and(eq(sources.id, sourceId), eq(sources.checkStatus, "pending")))
       .returning({ id: sources.id });
     if (!finished) return;
-    await recordCost(tx, source.runId, "check", cost);
+    await recordCost(tx, source.runId, "check", checked.cost);
     if (rows.length > 0) await tx.insert(evidence).values(rows);
   });
+}
+
+export function readCheck(checked: Checked[], claimCount: number, text: string) {
+  const answered = new Set(checked.map(({ claim }) => claim));
+  const missing = Array.from({ length: claimCount }, (_, claim) => claim).filter(
+    (claim) => !answered.has(claim),
+  );
+  const quoted = checked.flatMap(({ claim, quotes }) =>
+    quotes.map((quote) => ({ claim, ...quote })),
+  );
+  const isVerified = ({ claim, quote }: (typeof quoted)[number]) =>
+    claim >= 0 &&
+    claim < claimCount &&
+    quote !== "" &&
+    !quote.includes("\n") &&
+    text.includes(quote);
+  return {
+    missing,
+    kept: quoted.filter(isVerified),
+    dropped: quoted.filter((quote) => !isVerified(quote)),
+  };
 }
 
 export async function getEvidence(runId: string) {
@@ -134,9 +149,9 @@ export async function getQuote(runId: string, evidenceId: string) {
   return quote;
 }
 
-type Label = "Supports" | "Contradicts" | "Mixed" | "Nothing relevant";
+export type Label = "Supports" | "Contradicts" | "Mixed" | "Nothing relevant";
 
-function sourceLabel(stances: Evidence["stance"][]): Label {
+export function sourceLabel(stances: Evidence["stance"][]): Label {
   const supports = stances.includes("supports");
   const contradicts = stances.includes("contradicts");
   if (supports && contradicts) return "Mixed";
@@ -213,11 +228,12 @@ export function needsUpdate<Claim extends { id: string }>(judged: JudgedClaim<Cl
 
 export type Flag<Claim extends { id: string }> = ReturnType<typeof needsUpdate<Claim>>[number];
 
-type CountedOutcome = { outcome: Outcome; perModel: { stated: number; unsure: number }[] };
+type CountedOutcome = { outcome: Outcome; perModel: { stated: number }[] };
 
 export function accuracy(judged: CountedOutcome[]) {
-  const tally = (sure: (claim: CountedOutcome) => number) => {
-    const count = (claims: CountedOutcome[]) => claims.reduce((sum, claim) => sum + sure(claim), 0);
+  const tally = (statements: (claim: CountedOutcome) => number) => {
+    const count = (claims: CountedOutcome[]) =>
+      claims.reduce((sum, claim) => sum + statements(claim), 0);
     const withOutcome = (outcome: Outcome) => judged.filter((claim) => claim.outcome === outcome);
     return {
       stated: count(judged),
@@ -226,11 +242,9 @@ export function accuracy(judged: CountedOutcome[]) {
       inconclusive: count(withOutcome("Inconclusive")),
     };
   };
-  const sureIn = (counts: { stated: number; unsure: number }[]) =>
-    counts.reduce((sum, { stated, unsure }) => sum + stated - unsure, 0);
   return {
-    perModel: trackedModels.map((_, index) => tally((claim) => sureIn([claim.perModel[index]]))),
-    total: tally((claim) => sureIn(claim.perModel)),
+    perModel: trackedModels.map((_, index) => tally((claim) => claim.perModel[index].stated)),
+    total: tally((claim) => claim.perModel.reduce((sum, { stated }) => sum + stated, 0)),
   };
 }
 

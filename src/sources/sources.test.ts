@@ -86,7 +86,6 @@ async function runWithClaim(citations: string[]) {
     claimId: claim.id,
     text: "Acme's Pro plan costs $25 per month.",
     quote: "Acme Pro costs $25.",
-    unsure: false,
   });
   return run.id;
 }

@@ -55,8 +55,13 @@ async function readRun() {
   return { runId: run.id, sourceIds: created.map(({ id }) => id) };
 }
 
-const judgeSaying = (evidence: unknown[]) =>
-  judgeWith({ model: fakeModel({ text: JSON.stringify({ evidence }) }) });
+const judgeSaying = (claims: unknown[]) =>
+  judgeWith({ model: fakeModel({ text: JSON.stringify({ claims }) }) });
+
+const says = (claim: number, ...quotes: [string, string][]) => ({
+  claim,
+  quotes: quotes.map(([quote, stance]) => ({ quote, stance })),
+});
 
 test("a read page is checked when it is on the brand's site or names the brand, and only quotes found on the page are kept", async () => {
   const { runId, sourceIds } = await readRun();
@@ -68,10 +73,9 @@ test("a read page is checked when it is on the brand's site or names the brand, 
   ]);
 
   const judge = judgeSaying([
-    { claim: 0, quote: "Pro | $25/month", stance: "supports" },
-    { claim: 1, quote: "Starter | $10/month", stance: "supports" },
-    { claim: 0, quote: "Pro | $19/month", stance: "contradicts" },
-    { claim: 7, quote: "Pricing", stance: "related" },
+    says(0, ["Pro | $25/month", "supports"], ["Pro | $19/month", "contradicts"]),
+    says(1, ["Starter | $10/month", "supports"]),
+    says(7, ["Pricing", "related"]),
   ]);
   await processCheckJob({ data: { sourceId: sourceIds[0] }, signal }, judge);
 
@@ -82,45 +86,51 @@ test("a read page is checked when it is on the brand's site or names the brand, 
   expect((await getSources(runId))[0].checkStatus).toBe("done");
 });
 
-test("a page still failing after the queue's retries is marked as not checked, with the error", async () => {
+test("a check that leaves out a claim is retried by the queue, and a page still failing after the retries is marked as not checked, with the error", async () => {
   const { runId, sourceIds } = await readRun();
+
+  await expect(
+    processCheckJob(
+      { data: { sourceId: sourceIds[1] }, signal },
+      judgeSaying([says(0, ["Pro plan: $29/month", "contradicts"])]),
+    ),
+  ).rejects.toThrow("The check left out claims 1");
+  expect((await getSources(runId))[1].checkStatus).toBe("pending");
+  expect(await getEvidence(runId)).toEqual([]);
 
   await processFailedCheckJob({
     data: { sourceId: sourceIds[1] },
-    sourceOutput: { message: "Overloaded" },
+    sourceOutput: { message: "The check left out claims 1" },
   });
 
   expect((await getSources(runId))[1]).toMatchObject({
     checkStatus: "failed",
-    checkError: "Overloaded",
+    checkError: "The check left out claims 1",
   });
 });
 
-test("claims get their outcome from the brand's own pages first, brand pages that disagree need an update, and accuracy counts the sure statements of each outcome", async () => {
+test("claims get their outcome from the brand's own pages first, brand pages that disagree need an update, and accuracy counts the statements of each outcome", async () => {
   const { runId, sourceIds } = await readRun();
   const [pricing, plans, review] = sourceIds;
   await processCheckJob(
     { data: { sourceId: pricing }, signal },
     judgeSaying([
-      { claim: 0, quote: "Pro | $25/month", stance: "supports" },
-      { claim: 1, quote: "Starter | $10/month", stance: "supports" },
+      says(0, ["Pro | $25/month", "supports"]),
+      says(1, ["Starter | $10/month", "supports"]),
     ]),
   );
   await processCheckJob(
     { data: { sourceId: plans }, signal },
-    judgeSaying([{ claim: 0, quote: "Pro plan: $29/month", stance: "contradicts" }]),
+    judgeSaying([says(0, ["Pro plan: $29/month", "contradicts"]), says(1)]),
   );
   await processCheckJob(
     { data: { sourceId: review }, signal },
-    judgeSaying([{ claim: 0, quote: "Acme Pro costs $25 a month.", stance: "supports" }]),
+    judgeSaying([says(0, ["Acme Pro costs $25 a month.", "supports"]), says(1)]),
   );
   const runClaims = (await db.select().from(claims)).filter((claim) => claim.runId === runId);
   const [pro, starter] = runClaims.map((claim) => ({
     ...claim,
-    perModel: [
-      { stated: 2, unsure: 1 },
-      { stated: 0, unsure: 0 },
-    ],
+    perModel: [{ stated: 2 }, { stated: 0 }],
   }));
 
   const judged = judgeClaims([pro, starter], await getSources(runId), await getEvidence(runId));
@@ -152,9 +162,9 @@ test("claims get their outcome from the brand's own pages first, brand pages tha
     },
   ]);
   expect(accuracy(judged).total).toEqual({
-    stated: 2,
-    confirmed: 1,
-    conflicting: 1,
+    stated: 4,
+    confirmed: 2,
+    conflicting: 2,
     inconclusive: 0,
   });
 });
