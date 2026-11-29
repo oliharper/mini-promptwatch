@@ -40,39 +40,47 @@ const mode = z.enum(MODES).default("fake").parse(process.env.MODELS);
 const { extract, group } = claimSteps(mode);
 const { find, pick, read } = sourceSteps(mode);
 
+const polling = { pollingIntervalSeconds: 0.5 };
+
 const boss = newBoss({ migrate: false });
 boss.on("error", console.error);
 await boss.start();
 
-await boss.work<AnswerJob>(ANSWER_QUEUE, { localConcurrency: 4 }, ([job]) =>
+await boss.work<AnswerJob>(ANSWER_QUEUE, { ...polling, localConcurrency: 4 }, ([job]) =>
   processAnswerJob(job, (id) => modelFor(id, mode)),
 );
 await boss.work(
   FAILED_ANSWER_QUEUE,
-  { includeMetadata: true },
+  { ...polling, includeMetadata: true },
   ([job]: JobWithMetadata<AnswerJob>[]) => processFailedAnswerJob(job),
 );
-await boss.work<ExtractJob>(EXTRACT_QUEUE, { localConcurrency: 4 }, ([job]) =>
+await boss.work<ExtractJob>(EXTRACT_QUEUE, { ...polling, localConcurrency: 4 }, ([job]) =>
   processExtractJob(job, extract),
 );
 await boss.work(
   FAILED_EXTRACT_QUEUE,
-  { includeMetadata: true },
+  { ...polling, includeMetadata: true },
   ([job]: JobWithMetadata<ExtractJob>[]) => processFailedExtractJob(job),
 );
-await boss.work<GroupJob>(GROUP_QUEUE, ([job]) => processGroupJob(job, group));
+await boss.work<GroupJob>(GROUP_QUEUE, polling, ([job]) => processGroupJob(job, group));
 await boss.work(
   FAILED_GROUP_QUEUE,
-  { includeMetadata: true },
+  { ...polling, includeMetadata: true },
   ([job]: JobWithMetadata<GroupJob>[]) => processFailedGroupJob(job),
 );
-await boss.work<PickJob>(PICK_QUEUE, ([job]) => processPickJob(job, { find, pick }));
-await boss.work(FAILED_PICK_QUEUE, { includeMetadata: true }, ([job]: JobWithMetadata<PickJob>[]) =>
-  processFailedPickJob(job),
+await boss.work<PickJob>(PICK_QUEUE, polling, ([job]) => processPickJob(job, { find, pick }));
+await boss.work(
+  FAILED_PICK_QUEUE,
+  { ...polling, includeMetadata: true },
+  ([job]: JobWithMetadata<PickJob>[]) => processFailedPickJob(job),
 );
-await boss.work<ReadJob>(READ_QUEUE, { localConcurrency: 8 }, ([job]) => processReadJob(job, read));
-await boss.work(FAILED_READ_QUEUE, { includeMetadata: true }, ([job]: JobWithMetadata<ReadJob>[]) =>
-  processFailedReadJob(job),
+await boss.work<ReadJob>(READ_QUEUE, { ...polling, localConcurrency: 8 }, ([job]) =>
+  processReadJob(job, read),
+);
+await boss.work(
+  FAILED_READ_QUEUE,
+  { ...polling, includeMetadata: true },
+  ([job]: JobWithMetadata<ReadJob>[]) => processFailedReadJob(job),
 );
 console.log(`Worker is answering prompts with ${mode} models`);
 

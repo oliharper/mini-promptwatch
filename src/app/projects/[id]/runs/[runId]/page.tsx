@@ -34,7 +34,7 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
       <h1 className="mt-6 text-3xl font-bold">
         Run of <Time date={run.createdAt} />
       </h1>
-      {(run.claimsStatus === "pending" || isReading) && <RefreshEvery seconds={3} />}
+      {(run.claimsStatus === "pending" || isReading) && <RefreshEvery seconds={1} />}
 
       <h2 className="mt-8 text-xl font-bold">Visibility</h2>
       <p className="mb-4 text-neutral-500">
