@@ -58,3 +58,34 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 - **Chose:** times are shown in UTC, because the server renders them and does not know the viewer's time zone.
 - **Revisit when:** people in other time zones use the app.
+
+## Mentions are found by name
+
+- **Chose:** a brand counts as named when its name appears in the answer as a whole word, in any case, with any single character or none between the parts of the name, so "Otterly.AI", "OtterlyAI" and "otterly ai" all match. Links are removed first, so a name inside an address does not count.
+- **Turned down:** a plain substring (matches "Promptwatcher" and addresses); aliases typed by the user; a model call per answer.
+- **Costs:** a name that is also a common word gives false matches ("a profound shift" names Profound); "Prompt Watch" written apart is missed; a name that appears only as link text is missed.
+- **Revisit when:** a model reads each answer for claims (phase 4); the same call can decide whether the brand is named.
+
+## Visibility is computed, not stored
+
+- **Chose:** mentions and visibility are computed from the answer text each time the run page renders. Edited competitors and better matching apply to old runs too, so runs stay comparable.
+- **Costs:** the run page matches every name against every answer on each render, a few dozen regex tests.
+- **Revisit when:** finding a mention costs a model call; then store the result.
+
+## Visibility counts answers received
+
+- **Chose:** for each model, the answers that name a brand out of the answers received, shown as "2 of 5 · 40%". Failed and waiting answers are left out and counted separately, since a failure says nothing about the brand.
+- **Turned down:** counting a failed answer as "not named", which lowers visibility for an outage.
+- **Costs:** two models can have different bases when one of them failed; the counts show it.
+
+## Competitors are a list on the project
+
+- **Chose:** a text array on the project, typed as one comma-separated field (spaces and repeats dropped, at most 10). They can be changed on the project page; the brand name and website still cannot.
+- **Turned down:** a table of competitors; editing the whole project, since renaming the brand would change what past runs mean.
+- **Costs:** a competitor has a name and nothing else.
+- **Revisit when:** a competitor needs its own data, such as a website or aliases.
+
+## Fake answers are saved real ones
+
+- **Chose:** fake mode answers with a real GPT and Gemini answer saved from a live run (`src/runs/fake-answers.json`, text and cited pages), so tests and a free demo work on real text.
+- **Costs:** every prompt gets the same answer in fake mode.

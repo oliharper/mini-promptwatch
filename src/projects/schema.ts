@@ -4,6 +4,7 @@ export const projects = pgTable("projects", {
   id: uuid().primaryKey().defaultRandom(),
   brandName: text().notNull(),
   websiteUrl: text().notNull(),
+  competitors: text().array().notNull().default([]),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 

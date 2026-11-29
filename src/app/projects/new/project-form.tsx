@@ -35,6 +35,17 @@ export function ProjectForm() {
         </p>
       )}
 
+      <label className="grid gap-1">
+        Competitors
+        <Input name="competitors" defaultValue={state.values?.competitors} />
+      </label>
+      <p className="text-neutral-500">Optional. Brands to compare with, separated by commas.</p>
+      {state.errors?.competitors && (
+        <p role="alert" className="text-red-700">
+          {state.errors.competitors[0]}
+        </p>
+      )}
+
       <div>
         <Button type="submit" disabled={pending}>
           Create project

@@ -7,9 +7,10 @@ import {
   addPromptAction,
   deletePromptAction,
   startRunAction,
+  updateCompetitorsAction,
   updatePromptAction,
 } from "../actions.ts";
-import { PromptForm } from "./prompt-form.tsx";
+import { InlineForm } from "./inline-form.tsx";
 
 export default async function ProjectPage({ params }: PageProps<"/projects/[id]">) {
   const { id } = await params;
@@ -24,22 +25,38 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
       <h1 className="mt-6 text-3xl font-bold">{project.brandName}</h1>
       <TextLink href={project.websiteUrl}>{project.websiteUrl}</TextLink>
 
+      <h2 className="mt-8 text-xl font-bold">Competitors</h2>
+      <p className="mb-4 text-neutral-500">Brands to compare with, separated by commas.</p>
+      <InlineForm
+        name="competitors"
+        label="Competitors"
+        submitLabel="Save"
+        value={project.competitors.join(", ")}
+        action={updateCompetitorsAction.bind(null, id)}
+      />
+
       <h2 className="mt-8 text-xl font-bold">Prompts</h2>
       <p className="mb-4 text-neutral-500">Questions a buyer would ask an AI model.</p>
       <ol className="mb-4 grid gap-2">
         {prompts.map((prompt) => (
           <li key={prompt.id}>
-            <PromptForm
+            <InlineForm
+              name="text"
               label="Question"
               submitLabel="Save"
-              text={prompt.text}
+              value={prompt.text}
               action={updatePromptAction.bind(null, prompt.id)}
               deleteAction={deletePromptAction.bind(null, prompt.id)}
             />
           </li>
         ))}
       </ol>
-      <PromptForm label="New question" submitLabel="Add" action={addPromptAction.bind(null, id)} />
+      <InlineForm
+        name="text"
+        label="New question"
+        submitLabel="Add"
+        action={addPromptAction.bind(null, id)}
+      />
 
       <h2 className="mt-8 text-xl font-bold">Runs</h2>
       <p className="mb-4 text-neutral-500">
