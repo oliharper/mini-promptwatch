@@ -1,5 +1,5 @@
 {
-  "id": "d71e9259-6dd4-4bf8-afd0-61d392667d64",
+  "id": "0e575447-9094-4b4c-8c90-807f5c01d929",
   "prevId": "790b8fbc-785f-485a-994d-0af3721f4806",
   "version": "7",
   "dialect": "postgresql",
@@ -36,6 +36,12 @@
         "quote": {
           "name": "quote",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unsure": {
+          "name": "unsure",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true
         }

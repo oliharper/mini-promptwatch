@@ -116,7 +116,9 @@ async function finishExtraction(
     if (found.length > 0) {
       await tx
         .insert(claimMentions)
-        .values(found.map(({ claim, quote }) => ({ answerId, text: claim, quote })));
+        .values(
+          found.map(({ claim, quote, unsure }) => ({ answerId, text: claim, quote, unsure })),
+        );
     }
     await queueGroupingIfLast(tx, finished.runId);
   });
@@ -209,6 +211,7 @@ export async function getClaims(runId: string) {
       trackedModel: answers.trackedModel,
       promptText: answers.promptText,
       quote: claimMentions.quote,
+      unsure: claimMentions.unsure,
     })
     .from(claims)
     .innerJoin(claimMentions, eq(claimMentions.claimId, claims.id))
@@ -233,14 +236,18 @@ export function countClaims(runClaims: RunClaim[], runAnswers: Answer[]) {
       ).length,
   );
   const counted = runClaims.map((claim) => {
-    const perModel = trackedModels.map((model, index) => ({
-      stated: new Set(
-        claim.mentions
-          .filter((mention) => mention.trackedModel === model.id)
-          .map((mention) => mention.answerId),
-      ).size,
-      checked: checkedByModel[index],
-    }));
+    const perModel = trackedModels.map((model, index) => {
+      const mentions = claim.mentions.filter((mention) => mention.trackedModel === model.id);
+      const stated = new Set(mentions.map((mention) => mention.answerId));
+      const sure = new Set(
+        mentions.filter((mention) => !mention.unsure).map((mention) => mention.answerId),
+      );
+      return {
+        stated: stated.size,
+        unsure: stated.size - sure.size,
+        checked: checkedByModel[index],
+      };
+    });
     const stated = perModel.reduce((sum, { stated }) => sum + stated, 0);
     return { ...claim, perModel, stated };
   });

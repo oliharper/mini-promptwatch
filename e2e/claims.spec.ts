@@ -17,10 +17,12 @@ test("a run lists the facts the answers state about the brand, with counts per m
     [/^Peec AI tracks sentiment\./, "1 of 1", "1 of 1"],
     { timeout: 20_000 },
   );
-  const proPrice = claim("Peec AI's Pro plan costs $245 per month.");
-  await expect(proPrice.getByRole("cell")).toHaveText([/^Peec AI's Pro plan/, "0 of 1", "1 of 1"]);
+  const proPrice = claim("Peec AI Pro plan costs $245/month.");
+  await expect(proPrice.getByRole("cell")).toHaveText([/^Peec AI Pro plan/, "0 of 1", "1 of 1"]);
 
-  await proPrice.getByText("Peec AI's Pro plan costs $245 per month.").click();
-  await expect(proPrice.getByRole("blockquote")).toHaveText("**$245/month** (Pro");
+  await proPrice.getByText("Peec AI Pro plan costs $245/month.").click();
+  await expect(proPrice.getByRole("blockquote")).toHaveText(
+    "**$245/month** (Pro: 150 prompts, 3 models)",
+  );
   await expect(proPrice.getByText("Gemini 4 Hydrogen · What are the best tools")).toBeVisible();
 });

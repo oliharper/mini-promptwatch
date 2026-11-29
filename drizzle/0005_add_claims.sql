@@ -4,7 +4,8 @@ CREATE TABLE "claim_mentions" (
 	"answer_id" uuid NOT NULL,
 	"claim_id" uuid,
 	"text" text NOT NULL,
-	"quote" text NOT NULL
+	"quote" text NOT NULL,
+	"unsure" boolean NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "claims" (

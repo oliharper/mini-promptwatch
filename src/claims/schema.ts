@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, uuid } from "drizzle-orm/pg-core";
+import { boolean, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import { answers, runs } from "../runs/schema.ts";
 
 export const claims = pgTable("claims", {
@@ -22,4 +22,5 @@ export const claimMentions = pgTable("claim_mentions", {
   claimId: uuid().references(() => claims.id),
   text: text().notNull(),
   quote: text().notNull(),
+  unsure: boolean().notNull(),
 });

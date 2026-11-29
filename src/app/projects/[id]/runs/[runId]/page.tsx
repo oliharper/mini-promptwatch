@@ -110,7 +110,8 @@ function Claims({ run, runClaims, brand }: ClaimsProps) {
     <>
       <p className="mb-4 text-neutral-500">
         Facts about {brand} that the answers state, and how many answers of each model state each
-        one, out of the answers checked for claims. Open a claim to see where each answer says it.
+        one, out of the answers checked for claims. An answer is unsure when it presents the fact as
+        uncertain, disputed or out of date. Open a claim to see where each answer says it.
       </p>
       <table>
         <thead>
@@ -139,15 +140,17 @@ function Claims({ run, runClaims, brand }: ClaimsProps) {
                         </blockquote>
                         <p className="text-neutral-500">
                           {modelName(mention.trackedModel)} · {mention.promptText}
+                          {mention.unsure && " · unsure"}
                         </p>
                       </li>
                     ))}
                   </ul>
                 </details>
               </td>
-              {claim.perModel.map(({ stated, checked }, index) => (
+              {claim.perModel.map(({ stated, unsure, checked }, index) => (
                 <td key={trackedModels[index].id} className="px-4 py-2 whitespace-nowrap">
                   {stated} of {checked}
+                  {unsure > 0 && ` · ${unsure} unsure`}
                 </td>
               ))}
             </tr>

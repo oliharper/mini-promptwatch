@@ -7,12 +7,12 @@ import savedClaims from "./fake-claims.json" with { type: "json" };
 export type ClaimsModel = Pick<Parameters<typeof generateText>[0], "model" | "providerOptions">;
 
 export const claimsModel: ClaimsModel = {
-  model: anthropic("claude-opus-5-5"),
+  model: anthropic("claude-sonnet-5-5"),
   providerOptions: { anthropic: { effort: "medium" } satisfies AnthropicLanguageModelOptions },
 };
 
 const foundClaims = z.object({
-  claims: z.array(z.object({ claim: z.string(), quote: z.string() })),
+  claims: z.array(z.object({ claim: z.string(), quote: z.string(), unsure: z.boolean() })),
 });
 
 export type FoundClaim = z.infer<typeof foundClaims>["claims"][number];
@@ -75,26 +75,32 @@ const groupSameText: Group = async (claims) => [
 ];
 
 const extractionInstructions = (brand: string) => `\
-You read an answer that an AI assistant gave to a buyer, and list the facts it states about ${brand}, so that each one can later be checked against ${brand}'s own website.
+You read an answer that an AI assistant gave to a person, and list the facts it states about ${brand}, so that each one can later be checked against ${brand}'s own website.
 
-List a fact only if ${brand}'s website could confirm or refute it: prices and plans, limits and quotas, features, integrations, supported platforms or AI engines, free trials, security and compliance, facts about the company.
+A fact here is something ${brand}'s website could confirm or refute: what ${brand} offers, what it costs, what it includes, where and how it is available, and facts about the company itself.
 
 Leave out:
-- opinions, recommendations and judgements, such as "best for small teams" or "easy to use";
-- rankings and comparisons with other products; from a comparison keep only the fact about ${brand}, if there is one;
+- opinions, judgements and recommendations, such as "great value" or "best for beginners";
+- rankings and comparisons with other brands; from a comparison keep only the fact about ${brand}, if there is one;
 - statements about other companies;
-- advice to the reader.
+- advice to the reader;
+- facts that only repeat another fact you list, such as "has three models" next to the three models.
+
+The answer may be prose, analysis, a list or a table. A fact counts wherever the answer states it, even inside reasoning such as "B is cheaper at $15 a month".
 
 Each claim:
-- states one fact with one value: "the Starter plan costs $95 per month and includes 50 prompts" is two claims;
-- stands on its own: it names ${brand} and keeps every condition the fact depends on, such as the plan;
-- is one short, plain sentence.
+- states exactly one fact with one value. Where the answer lists several items, such as features, products or places, write one claim per item: "the standing desk costs €489 and comes in four colours" is two claims, and "ships to France, Spain and Italy" is three;
+- names ${brand} and keeps a condition only when the fact would be wrong without it, such as which product or plan it is about, or the billing period when the answer gives different prices for each; it leaves out other qualifiers;
+- says only what the answer states; something it only implies, such as a feature guessed from who a product suits, is left out, not marked unsure;
+- is one short, plain sentence in your own words, however the answer is written, and states the fact plainly even when the answer is unsure of it.
 
-For each claim, copy as \`quote\` the shortest passage of the answer that states the fact, character for character, including any markdown.
+Set \`unsure\` to true when the answer presents the fact as uncertain, disputed or out of date, such as "one review says there is a free trial"; otherwise set it to false.
+
+For each claim, copy as \`quote\` the shortest passage of the answer that states the fact, in whole words, character for character, including any markdown.
 
 If the answer states no such facts about ${brand}, return an empty list.`;
 
 const groupingInstructions = (brand: string) => `\
-Each numbered line is a claim about ${brand}, taken from several AI answers. Group the claims that state the same fact with the same value, however they are worded.
+Each numbered line is a claim about ${brand}, taken from several AI answers. Group the claims that a reader would take as the same statement, however they are worded.
 
-Claims about the same thing with different values are different facts: "the Starter plan costs $95 per month" and "the Starter plan costs $89 per month" go in separate groups. A claim with no equal is a group of its own. Put every claim number in exactly one group.`;
+Claims belong together when they say the same thing about the same subject, such as the same product or plan, even if one adds a detail that does not change it: "the standing desk costs €489" and "the standing desk costs about €489 in the online shop" go together. Claims with different values always stay apart, because that is where answers disagree: "the standing desk costs €489" and "the standing desk costs €529" go in separate groups, and so do claims with the same value about different subjects. A claim with no equal is a group of its own. Put every claim number in exactly one group.`;

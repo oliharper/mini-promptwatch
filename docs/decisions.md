@@ -92,9 +92,15 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 ## A claim is a fact the brand's own site can decide
 
-- **Chose:** a claim is a fact about the brand that its own website could confirm or refute: prices and plans, limits, features, integrations, supported platforms, trials, compliance, facts about the company. Each claim holds one value ("the Starter plan costs $95 per month" and "the Starter plan includes 50 prompts" are two claims) and names the brand and any condition, so it reads on its own.
-- **Turned down:** opinions ("best for small teams"), rankings and comparisons, claims about competitors, advice. The brand's pages cannot decide them, so they would only ever be inconclusive.
-- **Costs:** a comparison a buyer reads ("cheaper than Otterly") is not checked; only the fact about the brand inside it is kept.
+- **Chose:** a claim is a fact about the brand that its own website could confirm or refute: what it offers, what it costs, what it includes, where and how it is available, facts about the company. The instructions name no kind of business, so the same text works for software, hardware or services; their examples use a brand with a few products. Each claim holds one fact ("the standing desk costs €489 and comes in four colours" is two claims, and a list of three items is three) and keeps a condition only when the fact is wrong without it, such as the plan or the billing period, so qualifiers do not multiply claims. A fact counts wherever the answer states it, also inside reasoning or a table; a fact the answer only implies is left out. The quote is the shortest passage that states the fact.
+- **Turned down:** opinions ("best for small teams"), rankings and comparisons, claims about competitors, advice. The brand's pages cannot decide them, so they would only ever be inconclusive. Quoting the whole sentence or list item: easier to read, but the same long passage is copied for every claim in it, which doubled the cost of an extraction.
+- **Costs:** a comparison a buyer reads ("cheaper than Otterly") is not checked; only the fact about the brand inside it is kept. Quotes are sometimes cut mid-phrase ("**$245/month** (Pro").
+
+## A claim the answer is unsure of is kept and marked
+
+- **Chose:** each claim of an answer carries `unsure`, set when the answer presents the fact as uncertain, disputed or out of date ("one review says there is a free trial"). The claim itself states the fact plainly, so it groups with the answers that assert it. A count shows how many of the answers are unsure ("2 of 3 · 1 unsure"); an answer that both asserts and doubts a claim counts as sure. A later accuracy score can leave unsure claims out, since the answer did not assert them.
+- **Turned down:** leaving such facts out (the buyer still reads them); keeping them as separate claims (the same fact in two rows).
+- **Costs:** whether an answer is unsure is the model's judgement.
 
 ## Claims are read from each answer as it arrives
 
@@ -114,11 +120,11 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 - **Costs:** a true claim with a sloppy quote is lost.
 - **Revisit when:** more than 1 claim in 20 is dropped; even out more characters.
 
-## Equal claims are the same fact with the same value
+## Equal claims are what a reader takes as the same statement
 
-- **Chose:** one model call groups all claims of a run. Claims with the same fact and value are one group however they are worded; different values stay apart ("$95" and "$89"), so a later check can show the conflict. The model returns only the claim numbers of each group, and a group takes the wording of its first claim, so the model writes no new text. Groups belong to one run; a new run groups its own claims.
-- **Turned down:** embeddings with a similarity threshold ("Starter costs $95" and "Pro costs $245" sit close together and would merge); grouping each answer's claims into the existing groups as they arrive (needs the grouping of a run to run one at a time).
-- **Costs:** grouping waits for the last answer.
+- **Chose:** one model call groups all claims of a run. Claims that say the same thing about the same subject are one group, even if one adds a detail that does not change it ("costs $95" and "costs $95 with monthly billing"); different values stay apart ("$95" and "$89"), so a later check can show the conflict, and so does the same value for a different plan or product. The model returns only the claim numbers of each group, and a group takes the wording of its first claim, so the model writes no new text. Groups belong to one run; a new run groups its own claims.
+- **Turned down:** grouping only claims that are true in exactly the same cases (it split one statement into rows over details a brand manager does not care about); embeddings with a similarity threshold ("Starter costs $95" and "Pro costs $245" sit close together and would merge); grouping each answer's claims into the existing groups as they arrive (needs the grouping of a run to run one at a time).
+- **Costs:** grouping waits for the last answer. A question that asks for detail still gives many rows: two answers on a SaaS brand's plans gave about 50; putting what needs attention first is the page's job once claims are checked.
 - **Revisit when:** a run has around 100 answers; split the grouping.
 
 ## Claims are stored, counts are computed
@@ -128,23 +134,20 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 ## Fake claims are saved real ones
 
-- **Chose:** in fake mode the extraction returns the claims Claude Opus found in the saved fake answers for the brand Peec AI (`src/claims/fake-claims.json`), and the grouping puts claims with the same wording together. The code checks still run on them.
+- **Chose:** in fake mode the extraction returns the claims Claude Sonnet found in the saved fake answers for the brand Peec AI (`src/claims/fake-claims.json`), and the grouping puts claims with the same wording together. The code checks still run on them.
 - **Costs:** fake mode shows claims only for a project whose brand is Peec AI, and it never groups claims of different models.
 
-## Claims are read by Claude Opus 5.5
+## Claims are read by Claude Sonnet 5.5
 
-- **Chose:** Claude Opus 5.5 at medium effort for both the extraction and the grouping (`claimsModel` in `src/claims/models.ts`).
-- **Turned down:** Claude Sonnet 5.5 at medium effort, the plan before a comparison on the same four answers (the two saved fake answers and two Claude Haiku answers to "How much does Peec AI cost and what does each plan include?"):
+- **Chose:** Claude Sonnet 5.5 at medium effort for both the extraction and the grouping (`claimsModel` in `src/claims/models.ts`). Of two models that both do the job, the cheaper one wins.
+- **Turned down:** Claude Opus 5.5 at medium effort. Both were compared on the same five answers: the two saved fake answers, two Claude Haiku answers to "How much does Peec AI cost and what does each plan include?" and one Claude Haiku answer about Jackery power stations. With the final instructions both split lists, keep only the conditions that matter, mark the same facts unsure, leave out the competitor and group the same claims together. Opus splits lists more reliably: in three repeats on the saved Gemini answer Sonnet left 2 of about 16 claims holding two facts ("capped at 3 AI models, with additional models costing extra"), Opus none.
 
   |                     | Sonnet 5.5 | Opus 5.5 |
   | ------------------- | ---------- | -------- |
-  | Cost per answer     | $0.015     | $0.033   |
-  | Claims found        | 82         | 109      |
+  | Cost per answer     | ~$0.017    | ~$0.033  |
+  | Grouping of a run   | ~$0.008    | ~$0.035  |
   | Dropped by the code | 0          | 0        |
-  | Seconds per answer  | 4–8        | 5–13     |
-  | Grouping            | $0.007     | $0.031   |
+  | Seconds per answer  | 4–19       | 5–30     |
 
-  Sonnet kept lists in one claim ("tracks visibility, brand position, and sentiment daily", "includes API access and SSO") and then grouped the last one with the separate API and SSO claims, which are two facts. Opus split them, and its claims more often read on their own ("costs $95 per month for its entry plan" where Sonnet wrote "on the plan described"). Neither model used any thinking tokens for the extraction.
-
-- **Costs:** about twice as much: roughly $0.40 instead of $0.20 for the claims of a 6-prompt run, next to about $1 for the answers.
-- **Revisit when:** the eval set measures both on labelled answers.
+- **Costs:** on answers full of lists about 1 claim in 10 holds two facts, and such a claim will get a less clean verdict. About $0.20 for the claims of a 6-prompt run, instead of $0.43, next to about $1 for the answers.
+- **Revisit when:** claims that hold two facts give wrong verdicts once claims are checked against the site, or the eval set measures both on labelled answers; switching is one line.
