@@ -1,13 +1,13 @@
 import { notFound } from "next/navigation";
-import { countClaims, getClaims } from "../../../../../claims/claims.ts";
-import { isNamed, visibility } from "../../../../../mentions/mentions.ts";
-import { getProject } from "../../../../../projects/projects.ts";
-import { trackedModels } from "../../../../../runs/models.ts";
-import { isOnSite } from "../../../../../sources/site.ts";
-import { getSources } from "../../../../../sources/sources.ts";
-import { getRun } from "../../../../../runs/runs.ts";
-import type { answers } from "../../../../../runs/schema.ts";
-import { TextLink, Time } from "../../../../components.tsx";
+import { countClaims, getClaims } from "#claims/claims.ts";
+import { isNamed, visibility } from "#mentions/mentions.ts";
+import { getProject } from "#projects/projects.ts";
+import { trackedModels } from "#runs/models.ts";
+import { isOnSite } from "#sources/site.ts";
+import { getSources } from "#sources/sources.ts";
+import { getRun } from "#runs/runs.ts";
+import type { answers } from "#runs/schema.ts";
+import { TextLink, Time } from "#app/components.tsx";
 import { RefreshEvery } from "./refresh-every.tsx";
 
 export default async function RunPage({ params }: PageProps<"/projects/[id]/runs/[runId]">) {

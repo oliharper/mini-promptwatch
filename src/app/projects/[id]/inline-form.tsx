@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import { Button, Input } from "../../components.tsx";
-import type { FormState } from "../actions.ts";
+import { Button, Input } from "#app/components.tsx";
+import type { FormState } from "#app/projects/actions.ts";
 
 type Props = {
   name: string;

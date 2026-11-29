@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { jsonb, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { projects, prompts } from "../projects/schema.ts";
+import { projects, prompts } from "#projects/schema.ts";
 
 export const claimsStatus = pgEnum("claims_status", ["pending", "done", "failed"]);
 

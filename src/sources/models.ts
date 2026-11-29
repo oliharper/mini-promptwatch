@@ -1,7 +1,7 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { type ClaimsModel, claimsModel } from "../claims/models.ts";
-import type { Mode } from "../runs/models.ts";
+import { type ClaimsModel, claimsModel } from "#claims/models.ts";
+import type { Mode } from "#runs/models.ts";
 import savedPages from "./fake-sources.json" with { type: "json" };
 import { type PageResult, readPage } from "./reading.ts";
 import { findCandidates } from "./site.ts";

@@ -1,5 +1,5 @@
-import { trackedModels } from "../runs/models.ts";
-import type { answers } from "../runs/schema.ts";
+import { trackedModels } from "#runs/models.ts";
+import type { answers } from "#runs/schema.ts";
 
 const LINKS = /\[[^\]]*\]\([^)]*\)|https?:\/\/\S+/g;
 

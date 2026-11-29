@@ -14,8 +14,8 @@ import {
   updateCompetitors,
   updateOtherNames,
   updatePrompt,
-} from "../../projects/projects.ts";
-import { startRun } from "../../runs/runs.ts";
+} from "#projects/projects.ts";
+import { startRun } from "#runs/runs.ts";
 
 // React resets a form after every submit, so a rejected submit returns what was typed.
 export type FormState = {

@@ -1,6 +1,6 @@
 import { asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { db } from "../db/client.ts";
+import { db } from "#db/client.ts";
 import { projects, prompts } from "./schema.ts";
 
 const websiteUrl = z

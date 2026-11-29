@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import { Button, Input } from "../../components.tsx";
-import { createProjectAction } from "../actions.ts";
+import { Button, Input } from "#app/components.tsx";
+import { createProjectAction } from "#app/projects/actions.ts";
 
 export function ProjectForm() {
   const [state, formAction, pending] = useActionState(createProjectAction, {});

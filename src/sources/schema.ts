@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { runs } from "../runs/schema.ts";
+import { runs } from "#runs/schema.ts";
 
 export const readStatus = pgEnum("read_status", ["pending", "read", "failed"]);
 

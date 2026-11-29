@@ -5,6 +5,7 @@
 - Write Tailwind classes in the file that renders them. Share a look as a component, not as a class string. Use whole steps of the scale only. `lint/tailwind.js` enforces both.
 - Catch an error only where it can be handled. No defensive try/catch.
 - Keep feature logic in `src/<feature>/` free of Next.js and React imports. Oxlint enforces it.
+- Import a file from another folder as `#<folder>/<file>.ts` (the `imports` field in `package.json`). Only a file in the same folder is imported as `./<file>.ts`. Oxlint rejects `../`.
 - Test behaviour through integration tests (`pnpm test`) and e2e tests (`pnpm test:e2e`). Tests never call paid model APIs.
 
 <!-- BEGIN:nextjs-agent-rules -->

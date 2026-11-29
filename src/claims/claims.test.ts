@@ -1,11 +1,11 @@
 import { expect, test } from "vitest";
-import { db } from "../db/client.ts";
-import { createProject } from "../projects/projects.ts";
-import { getSender } from "../queue.ts";
-import { fakeModel } from "../runs/models.ts";
-import { getRun, processFailedAnswerJob } from "../runs/runs.ts";
-import { answers, runs } from "../runs/schema.ts";
-import { PICK_QUEUE, type PickJob } from "../sources/sources.ts";
+import { db } from "#db/client.ts";
+import { createProject } from "#projects/projects.ts";
+import { getSender } from "#queue.ts";
+import { fakeModel } from "#runs/models.ts";
+import { getRun, processFailedAnswerJob } from "#runs/runs.ts";
+import { answers, runs } from "#runs/schema.ts";
+import { PICK_QUEUE, type PickJob } from "#sources/sources.ts";
 import {
   countClaims,
   getClaims,
