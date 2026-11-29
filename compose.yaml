@@ -1,6 +1,5 @@
 name: mini-promptwatch
 
-# Shared by the three services built from this repository.
 x-app: &app
   build: .
   image: mini-promptwatch
@@ -41,10 +40,7 @@ services:
   worker:
     <<: *app
     command: ["node", "src/worker.ts"]
-    # A worker that crashes comes back by itself and picks up the jobs it left behind.
     restart: unless-stopped
-    # Only the worker calls the models. Compose takes these values from .env or the shell;
-    # without them the worker uses fake models, which cost nothing.
     environment:
       <<: *env
       MODELS: ${MODELS:-fake}

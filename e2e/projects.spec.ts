@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-// The database outlives test runs, so every test creates its own uniquely named project.
 const uniqueBrand = () => `Acme ${crypto.randomUUID().slice(0, 8)}`;
 
 test("a project is created and its prompts are added, edited and deleted", async ({ page }) => {
@@ -28,7 +27,6 @@ test("a project is created and its prompts are added, edited and deleted", async
   await page.getByRole("button", { name: "Delete" }).nth(0).click();
   await expect(questions).toHaveCount(1);
 
-  // Reloading shows what was saved, not what the browser still holds.
   await page.reload();
   await expect(questions).toHaveCount(1);
   await expect(questions.first()).toHaveValue("What does Acme cost per month?");

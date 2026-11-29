@@ -6,8 +6,6 @@ export function newBoss(options: ConstructorOptions = {}) {
 
 let sender: Promise<PgBoss> | undefined;
 
-// The web app only enqueues jobs, so its instance runs no maintenance and expects
-// the schema that the migrate step already installed.
 export function getSender() {
   sender ??= newBoss({ supervise: false, schedule: false, migrate: false }).start();
   return sender;

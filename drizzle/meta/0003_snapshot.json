@@ -125,14 +125,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "model": {
-          "name": "model",
+        "tracked_model": {
+          "name": "tracked_model",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "model_id": {
-          "name": "model_id",
+        "answered_by": {
+          "name": "answered_by",
           "type": "text",
           "primaryKey": false,
           "notNull": false

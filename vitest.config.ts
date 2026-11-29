@@ -1,6 +1,5 @@
 import { defineConfig } from "vitest/config";
 
-// Integration tests: feature logic against a real Postgres, with models replaced by fakes.
 export default defineConfig({
   test: {
     include: ["src/**/*.test.ts"],

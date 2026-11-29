@@ -8,12 +8,8 @@ import { type ModelCall, trackedModels } from "./models.ts";
 import { answers, type Citation, runs } from "./schema.ts";
 
 export const ANSWER_QUEUE = "answer";
-// Answer jobs the queue gave up on: their retries ran out, or the worker died on the last one.
 export const FAILED_ANSWER_QUEUE = "answer-failed";
 
-// A job answers one prompt with one model, so a model that fails never holds up the others.
-// The queue retries an attempt twice, 30 s and then about 60 s later. A call with web search
-// takes up to a minute; one still running after two minutes is stopped through job.signal.
 export const answerQueueOptions = {
   retryLimit: 2,
   retryDelay: 30,
@@ -24,13 +20,9 @@ export const answerQueueOptions = {
 
 export type AnswerJob = { answerId: string };
 
-// Writes the run, one pending answer per prompt and model, and their jobs in one
-// transaction: all of them exist or none do. While a run is still in progress, a click
-// returns that run instead of paying for the same answers twice.
 export async function startRun(projectId: string) {
   const boss = await getSender();
   return db.transaction(async (tx) => {
-    // Locks the project, so two clicks at the same moment cannot both start a run.
     await tx.select().from(projects).where(eq(projects.id, projectId)).for("update");
     const [inProgress] = await tx
       .select({ id: runs.id })
@@ -56,7 +48,7 @@ export async function startRun(projectId: string) {
             runId: run.id,
             promptId: prompt.id,
             promptText: prompt.text,
-            model: model.id,
+            trackedModel: model.id,
           })),
         ),
       )
@@ -67,9 +59,6 @@ export async function startRun(projectId: string) {
   });
 }
 
-// A thrown error fails the attempt, and the queue retries it. An error that a retry cannot
-// fix (a bad key, a spent budget, a model the plan does not include) fails the answer at once.
-// Provider errors (APICallError) and Vercel AI Gateway errors both say whether a retry can help.
 export async function processAnswerJob(
   job: Pick<Job<AnswerJob>, "data" | "signal">,
   modelFor: (id: string) => ModelCall,
@@ -83,7 +72,6 @@ export async function processAnswerJob(
   }
 }
 
-// Gets each job the queue gave up on, with the error of its last attempt as its source output.
 export async function processFailedAnswerJob(
   job: Pick<JobWithMetadata<AnswerJob>, "data" | "sourceOutput">,
 ) {
@@ -91,7 +79,6 @@ export async function processFailedAnswerJob(
   await failAnswer(job.data.answerId, lastError?.message);
 }
 
-// Only a pending answer can fail: one saved just before its job failed keeps its result.
 async function failAnswer(answerId: string, error: string | undefined) {
   await db
     .update(answers)
@@ -99,7 +86,6 @@ async function failAnswer(answerId: string, error: string | undefined) {
     .where(and(eq(answers.id, answerId), eq(answers.status, "pending")));
 }
 
-// A retry of an answer that is already saved does nothing.
 async function answerPrompt(
   answerId: string,
   modelFor: (id: string) => ModelCall,
@@ -108,8 +94,7 @@ async function answerPrompt(
   const [answer] = await db.select().from(answers).where(eq(answers.id, answerId));
   if (answer.status !== "pending") return;
 
-  const { citedIn, ...settings } = modelFor(answer.model);
-  // The queue owns retries; the SDK's own retries would multiply the paid calls.
+  const { citedIn, ...settings } = modelFor(answer.trackedModel);
   const result = await generateText({
     ...settings,
     prompt: answer.promptText,
@@ -130,7 +115,7 @@ async function answerPrompt(
     .update(answers)
     .set({
       status: "done",
-      modelId: result.response.modelId,
+      answeredBy: result.response.modelId,
       text: result.text,
       citations: await resolveAndDedupe(pages),
       answeredAt: new Date(),
@@ -142,15 +127,11 @@ async function resolveAndDedupe(pages: Citation[]) {
   const citations = await Promise.all(
     pages.map(async ({ url, title }) => ({ url: await resolveRedirect(url), title })),
   );
-  // An answer often cites the same page more than once.
   return [...new Map(citations.map((citation) => [citation.url, citation])).values()];
 }
 
 const GOOGLE_REDIRECT = "https://vertexaisearch.cloud.google.com/grounding-api-redirect/";
 
-// Gemini cites pages through Google redirect links that stop working after a while. Following
-// the redirect right after the answer gives the page's real address. If that fails, the
-// redirect link is kept: the answer is already paid for, and a retry would pay again.
 async function resolveRedirect(url: string) {
   if (!url.startsWith(GOOGLE_REDIRECT)) return url;
   const response = await fetch(url, {

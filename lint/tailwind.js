@@ -1,10 +1,5 @@
-// Oxlint plugin with our two Tailwind conventions.
-
-// A class that ends in a fractional step: px-2.5, hover:-mt-0.5, gap-1.25.
 const FRACTIONAL_STEP = /[a-z]-\d+\.\d+(?=\s|$)/;
 
-// Classes live in the file that renders them. A className may use strings and anything
-// declared in the same file (like a variants map), but nothing imported from another module.
 const localClasses = {
   create(context) {
     const imported = new Set();
@@ -30,7 +25,6 @@ const localClasses = {
   },
 };
 
-// Checks every string in the file, so class strings in a variants map are covered too.
 const wholeSteps = {
   create(context) {
     function check(node, text) {

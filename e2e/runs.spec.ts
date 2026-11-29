@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-// The stack runs fake models (see playwright.config.ts), so a run costs nothing.
 test("a run answers every prompt with both models, and running again keeps the first run", async ({
   page,
 }) => {
@@ -17,7 +16,6 @@ test("a run answers every prompt with both models, and running again keeps the f
     page.getByRole("heading", { name: "What is the best CRM for a startup?" }),
   ).toBeVisible();
 
-  // The worker answers in its own container; the page refreshes until both answers are in.
   for (const model of ["GPT-6.2 Sol", "Gemini 4 Hydrogen"]) {
     const answer = page.getByRole("article", { name: model });
     await expect(answer.getByText("Answered by fake")).toBeVisible();

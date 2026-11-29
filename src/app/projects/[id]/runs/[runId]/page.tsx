@@ -18,7 +18,6 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
       <h1 className="mt-6 text-3xl font-bold">
         Run of <Time date={run.createdAt} />
       </h1>
-      {/* The worker saves answers as the models reply; the page reloads them until all are in. */}
       {waiting && <RefreshEvery seconds={3} />}
 
       {[...byPrompt].map(([prompt, promptAnswers]) => (
@@ -34,7 +33,8 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
 }
 
 function Answer({ answer }: { answer: typeof answers.$inferSelect }) {
-  const name = trackedModels.find((model) => model.id === answer.model)?.name ?? answer.model;
+  const name =
+    trackedModels.find((model) => model.id === answer.trackedModel)?.name ?? answer.trackedModel;
 
   return (
     <article aria-label={name} className="mt-4 rounded-md border border-neutral-300 p-4">
@@ -43,7 +43,7 @@ function Answer({ answer }: { answer: typeof answers.$inferSelect }) {
       {answer.status === "failed" && <p className="text-red-700">Failed: {answer.error}</p>}
       {answer.status === "done" && (
         <>
-          <p className="text-neutral-500">Answered by {answer.modelId}</p>
+          <p className="text-neutral-500">Answered by {answer.answeredBy}</p>
           <details className="my-2">
             <summary className="cursor-pointer">Answer</summary>
             <p className="mt-2 whitespace-pre-wrap">{answer.text}</p>

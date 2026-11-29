@@ -1,8 +1,6 @@
 import Link from "next/link";
 import type { ComponentProps } from "react";
 
-// Small building blocks shared by the pages. Each one owns its Tailwind classes.
-
 const buttonVariants = {
   primary: "border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-700",
   secondary: "border-neutral-900 bg-white hover:bg-neutral-100",
@@ -27,7 +25,6 @@ export function TextLink(props: ComponentProps<typeof Link>) {
   return <Link {...props} className="text-blue-700 underline" />;
 }
 
-// Times are shown in UTC: the server renders them and does not know the viewer's time zone.
 export function Time({ date }: { date: Date }) {
   const text = date.toLocaleString("en-GB", {
     dateStyle: "medium",

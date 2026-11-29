@@ -36,9 +36,6 @@ async function startedRun(projectId: string) {
   return runId;
 }
 
-// Takes every queued answer job, as the worker would, including retries before their delay.
-// The tests run one after another and each one takes all of its jobs, so the queue only ever
-// holds the jobs of the current test.
 async function takeJobs() {
   const boss = await getSender();
   return boss.fetch<AnswerJob>(ANSWER_QUEUE, { batchSize: 100, ignoreStartAfter: true });
@@ -76,12 +73,16 @@ test("a run asks every prompt to every tracked model and stores the answers", as
 
   const pending = await getRun(projectId, runId);
   expect(
-    pending?.answers.map(({ promptText, model, status }) => ({ promptText, model, status })),
+    pending?.answers.map(({ promptText, trackedModel, status }) => ({
+      promptText,
+      trackedModel,
+      status,
+    })),
   ).toEqual([
-    { promptText: "Best CRM?", model: GPT, status: "pending" },
-    { promptText: "Best CRM?", model: GEMINI, status: "pending" },
-    { promptText: "Acme pricing?", model: GPT, status: "pending" },
-    { promptText: "Acme pricing?", model: GEMINI, status: "pending" },
+    { promptText: "Best CRM?", trackedModel: GPT, status: "pending" },
+    { promptText: "Best CRM?", trackedModel: GEMINI, status: "pending" },
+    { promptText: "Acme pricing?", trackedModel: GPT, status: "pending" },
+    { promptText: "Acme pricing?", trackedModel: GEMINI, status: "pending" },
   ]);
 
   await work(answeredWith({ text: "Acme is great.", sources: ["https://acme.example/"] }));
@@ -90,7 +91,7 @@ test("a run asks every prompt to every tracked model and stores the answers", as
   for (const answer of done?.answers ?? []) {
     expect(answer).toMatchObject({
       status: "done",
-      modelId: "fake",
+      answeredBy: "fake",
       text: "Acme is great.",
       citations: [{ url: "https://acme.example/" }],
     });
@@ -120,7 +121,6 @@ test("for models that cite in the text, only the cited pages are kept, each once
 
 test("Gemini redirect links are stored as the pages they lead to, or kept when that fails", async () => {
   const redirect = "https://vertexaisearch.cloud.google.com/grounding-api-redirect/";
-  // Stands in for Google's redirect service: one link answers, the other cannot be reached.
   vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
     url === `${redirect}works`
       ? new Response(null, { status: 302, headers: { location: "https://acme.example/pricing" } })
@@ -144,18 +144,24 @@ test("a model that fails for good is marked failed at once, and the other model 
   const projectId = await projectWithPrompts("Best CRM?");
   const runId = await startedRun(projectId);
 
-  // How Vercel AI Gateway refuses a model the plan does not include: a retry fails the same way.
-  const refusal = Object.assign(new Error("Free tier users do not have access to this model"), {
-    isRetryable: false,
-  });
-  const rejected = failingWith(refusal);
+  const gatewayRefusal = Object.assign(
+    new Error("Free tier users do not have access to this model"),
+    {
+      isRetryable: false,
+    },
+  );
+  const rejected = failingWith(gatewayRefusal);
   const answered = answeredWith({ text: "Acme is great." });
   await work((id) => (id === GPT ? rejected() : answered()));
 
   const run = await getRun(projectId, runId);
   expect(run?.answers).toMatchObject([
-    { model: GPT, status: "failed", error: "Free tier users do not have access to this model" },
-    { model: GEMINI, status: "done", text: "Acme is great." },
+    {
+      trackedModel: GPT,
+      status: "failed",
+      error: "Free tier users do not have access to this model",
+    },
+    { trackedModel: GEMINI, status: "done", text: "Acme is great." },
   ]);
 });
 
@@ -172,7 +178,6 @@ test("a passing failure is retried twice, then fails the answer with the last er
     expect(jobs).toHaveLength(2);
     for (const job of jobs) {
       await expect(processAnswerJob(job, overloaded)).rejects.toThrow("HTTP 503");
-      // What the worker's queue does with a thrown error: retry the job, or give up on it.
       await boss.fail(ANSWER_QUEUE, job.id, { message: "HTTP 503" });
     }
     expect(await statuses()).toEqual(["pending", "pending"]);
@@ -196,14 +201,13 @@ test("a click while a run is in progress opens that run; a later click starts a 
 
   await work(answeredWith({ text: "Acme is great." }));
   const second = await startedRun(projectId);
+  await work(answeredWith({ text: "Acme is great." }));
 
   expect(second).not.toBe(first);
   expect(await listRuns(projectId)).toMatchObject([
-    { id: second, pending: 2 },
+    { id: second, done: 2 },
     { id: first, done: 2 },
   ]);
-  // Leaves the queue empty for the next test.
-  await work(answeredWith({ text: "Acme is great." }));
 });
 
 test("answers keep the prompt as it was asked after the prompt is edited or deleted", async () => {

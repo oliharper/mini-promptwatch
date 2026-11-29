@@ -12,7 +12,6 @@ type Props = {
   text?: string;
 };
 
-// One form for both adding a prompt and editing an existing one.
 export function PromptForm({ label, submitLabel, action, deleteAction, text = "" }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
 

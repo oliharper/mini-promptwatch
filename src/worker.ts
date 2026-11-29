@@ -16,7 +16,6 @@ const boss = newBoss({ migrate: false });
 boss.on("error", console.error);
 await boss.start();
 
-// Up to four model calls at a time: each one mostly waits on the provider.
 await boss.work<AnswerJob>(ANSWER_QUEUE, { localConcurrency: 4 }, ([job]) =>
   processAnswerJob(job, (id) => modelFor(id, mode)),
 );
@@ -27,7 +26,6 @@ await boss.work(
 );
 console.log(`Worker is answering prompts with ${mode} models`);
 
-// Docker sends SIGTERM on stop and deploy: let running jobs finish, then exit.
 process.on("SIGTERM", async () => {
   await boss.stop();
   process.exit(0);

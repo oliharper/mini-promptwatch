@@ -13,14 +13,12 @@ import {
 } from "../../projects/projects.ts";
 import { startRun } from "../../runs/runs.ts";
 
-// After a rejected submit the form shows the errors and keeps what the user typed,
-// because React clears the fields after every submit.
+// React resets a form after every submit, so a rejected submit returns what was typed.
 export type FormState = {
   errors?: Partial<Record<string, string[]>>;
   values?: Record<string, string>;
 };
 
-// Our forms only have text fields, so every value is a string.
 function formValues(formData: FormData) {
   return Object.fromEntries(formData) as Record<string, string>;
 }
@@ -70,7 +68,6 @@ export async function deletePromptAction(id: string) {
   refresh();
 }
 
-// Opens the new run, or the one still in progress. A project without prompts has nothing to run.
 export async function startRunAction(projectId: string) {
   const runId = await startRun(projectId);
   if (runId) redirect(`/projects/${projectId}/runs/${runId}`);
