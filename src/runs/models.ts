@@ -1,7 +1,7 @@
 import { anthropic } from "@ai-sdk/anthropic";
 import { google } from "@ai-sdk/google";
 import { openai } from "@ai-sdk/openai";
-import type { LanguageModel, ToolSet } from "ai";
+import type { generateText } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 
 // The models whose answers we track. Every run asks each of them every prompt.
@@ -18,13 +18,16 @@ export const trackedModels = [
 export const MODES = ["fake", "claude", "live"] as const;
 export type Mode = (typeof MODES)[number];
 
-// How to ask one model. OpenAI and Claude mark the pages they cite inside the answer text;
-// Gemini lists the pages it based the answer on as sources.
-export type ModelCall = {
-  model: LanguageModel;
-  tools?: ToolSet;
-  citedIn: "text" | "sources";
-};
+// How to ask one model: its generateText settings, and where it lists the pages it cited.
+// OpenAI and Claude mark them inside the answer text; Gemini lists its sources.
+export type ModelCall = Pick<
+  Parameters<typeof generateText>[0],
+  "model" | "tools" | "providerOptions"
+> & { citedIn: "text" | "sources" };
+
+// Searches cost more than the tokens of an answer (one search costs about $0.01), so an answer
+// may search at most this often wherever the provider lets us set a limit.
+const MAX_SEARCHES = 2;
 
 // Built for every job, because a fake model keeps a record of every call made to it.
 export function modelFor(id: string, mode: Mode): ModelCall {
@@ -40,19 +43,30 @@ export function modelFor(id: string, mode: Mode): ModelCall {
   if (mode === "claude") {
     return {
       model: anthropic("claude-haiku-5-5"),
-      tools: { web_search: anthropic.tools.webSearch_20260318({ maxUses: 3 }) },
+      tools: { web_search: anthropic.tools.webSearch_20260318({ maxUses: MAX_SEARCHES }) },
       citedIn: "text",
     };
   }
   // A plain model id goes through Vercel AI Gateway, which reads AI_GATEWAY_API_KEY.
   // Web search is turned on, and the model decides whether to use it.
+  // Each model gets the lightest search its provider offers.
   if (id === "openai/gpt-6.2-sol") {
-    return { model: id, tools: { web_search: openai.tools.webSearch({}) }, citedIn: "text" };
+    return {
+      model: id,
+      tools: { web_search: openai.tools.webSearch({ searchContextSize: "low" }) },
+      providerOptions: { openai: { maxToolCalls: MAX_SEARCHES } },
+      citedIn: "text",
+    };
   }
   if (id === "google/gemini-4-hydrogen") {
+    // Google Search grounding has no limit on searches. Less thinking is the closest control:
+    // the model plans fewer searches. The Gateway may route Gemini through Google AI Studio
+    // or Vertex AI, and each reads its options under its own name.
+    const thinking = { thinkingConfig: { thinkingLevel: "low" } };
     return {
       model: id,
       tools: { google_search: google.tools.googleSearch({}) },
+      providerOptions: { google: thinking, vertex: thinking },
       citedIn: "sources",
     };
   }

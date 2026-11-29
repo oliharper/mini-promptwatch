@@ -108,11 +108,10 @@ async function answerPrompt(
   const [answer] = await db.select().from(answers).where(eq(answers.id, answerId));
   if (answer.status !== "pending") return;
 
-  const { model, tools, citedIn } = modelFor(answer.model);
+  const { citedIn, ...settings } = modelFor(answer.model);
   // The queue owns retries; the SDK's own retries would multiply the paid calls.
   const result = await generateText({
-    model,
-    tools,
+    ...settings,
     prompt: answer.promptText,
     maxRetries: 0,
     abortSignal,
