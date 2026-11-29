@@ -12,9 +12,9 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 ## Workers check the queue every half second
 
 - **Chose:** every worker asks the queue for a job every 0.5 seconds, the shortest pg-boss allows, instead of its default 2. A run is a chain of jobs (answer, claims, grouping, picking, reading), and each step waited up to 2 seconds for the next check: in fake mode a run took 4 to 8 seconds to group its claims, now about 1.
-- **Turned down:** LISTEN/NOTIFY, where Postgres wakes the worker the moment a job is written. It took 0.1 seconds, but needs a connection held open for listening, does not work through a connection pooler like PgBouncer, and a missed notice falls back to a check every 30 seconds, which happened once while trying it.
+- **Turned down:** LISTEN/NOTIFY, where Postgres wakes the workers the moment a job is written. The first job started within 0.05 seconds, but a notice comes once per insert, not once per job: when picking queued 46 reads at once, each reader took one job and then waited for its fallback check, 30 seconds by default, and only 32 of 46 were read after two minutes. With a 2-second fallback it drains no faster than plain 2-second polling. It also holds a connection open for listening and does not work through a connection pooler like PgBouncer. Fetching batches of 8 per poll: a quarter of the idle queries, but a batch waits for its slowest page, so 46 pages of 0.2 to 2 seconds took 11 seconds instead of 7.
 - **Costs:** an idle worker sends about 46 small queries a second, one per waiting job slot (23 slots), about 4% of one CPU core in Postgres.
-- **Revisit when:** several worker containers run at once or the idle load shows on the database; then LISTEN/NOTIFY, or a broker if the queue moves out of Postgres.
+- **Revisit when:** several worker containers run at once or the idle load shows on the database; then a broker that pushes jobs to the workers (SQS, Redis) instead of polling.
 
 ## One job per prompt and model
 
