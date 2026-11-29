@@ -4,7 +4,7 @@ import { z } from "zod";
 import { claimMentions, claims } from "#claims/schema.ts";
 import { db } from "#db/client.ts";
 import { createProject } from "#projects/projects.ts";
-import { fakeModel } from "#models.ts";
+import { FREE, fakeModel } from "#models.ts";
 import { answers, runs } from "#runs/schema.ts";
 import { pickWith } from "./models.ts";
 import { readPage } from "./reading.ts";
@@ -149,7 +149,10 @@ test("a run reads the pages picked for its claims and the pages its answers cite
 
 test("a server error is left to the queue's retries, and a page still failing after them is marked failed", async () => {
   const runId = await runWithClaim([`${site}/busy`]);
-  await processPickJob({ data: { runId }, signal }, { find: async () => [], pick: async () => [] });
+  await processPickJob(
+    { data: { runId }, signal },
+    { find: async () => [], pick: async () => ({ pages: [], cost: FREE }) },
+  );
   const [busy] = await getSources(runId);
 
   await expect(processReadJob({ data: { sourceId: busy.id }, signal }, readPage)).rejects.toThrow(

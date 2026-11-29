@@ -1,7 +1,7 @@
 import { anthropic, type AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import type { InternalModel, Mode } from "#models.ts";
+import { type Cost, costOf, FREE, type InternalModel, type Mode } from "#models.ts";
 import savedEvidence from "./fake-evidence.json" with { type: "json" };
 
 const quotedEvidence = z.object({
@@ -23,7 +23,7 @@ export type Judge = (
   page: Page,
   brand: string,
   abortSignal: AbortSignal,
-) => Promise<Quoted[]>;
+) => Promise<{ evidence: Quoted[]; cost: Cost }>;
 
 export const judgeModel: InternalModel = {
   model: anthropic("claude-haiku-5-5"),
@@ -36,7 +36,7 @@ export function judgeFor(mode: Mode) {
 
 export function judgeWith(settings: InternalModel): Judge {
   return async (claims, page, brand, abortSignal) => {
-    const { output } = await generateText({
+    const result = await generateText({
       ...settings,
       system: judgingInstructions(brand),
       prompt: [
@@ -52,7 +52,7 @@ export function judgeWith(settings: InternalModel): Judge {
       maxRetries: 0,
       abortSignal,
     });
-    return output.evidence;
+    return { evidence: result.output.evidence, cost: costOf(result) };
   };
 }
 
@@ -64,11 +64,13 @@ const savedQuote = z.object({
 
 const saved = z.record(z.string(), z.array(savedQuote)).parse(savedEvidence);
 
-const fakeJudge: Judge = async (claims, page) =>
-  (saved[page.url] ?? []).flatMap(({ claim, ...quoted }) => {
+const fakeJudge: Judge = async (claims, page) => ({
+  evidence: (saved[page.url] ?? []).flatMap(({ claim, ...quoted }) => {
     const index = claims.indexOf(claim);
     return index === -1 ? [] : [{ claim: index, ...quoted }];
-  });
+  }),
+  cost: FREE,
+});
 
 const judgingInstructions = (brand: string) => `\
 You check claims that AI assistants made about ${brand} against one web page, so that ${brand} sees which of the claims the page confirms or contradicts, with the page's own words as proof.

@@ -1,6 +1,8 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
+import { recordCost } from "#costs/costs.ts";
 import { db, type Transaction } from "#db/client.ts";
+import type { Cost } from "#models.ts";
 import { isNamed } from "#mentions/mentions.ts";
 import { queuePicking } from "#sources/sources.ts";
 import { projects } from "#projects/schema.ts";
@@ -72,15 +74,21 @@ async function extractClaims(answerId: string, extract: Extract, abortSignal: Ab
 
   const text = answer.text ?? "";
   const namesBrand = (text: string) => isNamed(text, answer.brand, ...answer.otherNames);
-  const found = namesBrand(text)
+  const extracted = namesBrand(text)
     ? await extract({ text, trackedModel: answer.trackedModel }, answer.brand, abortSignal)
-    : [];
+    : undefined;
+  const found = extracted?.claims ?? [];
   const isVerified = (claim: FoundClaim) => isQuoted(claim.quote, text) && namesBrand(claim.claim);
   for (const claim of found.filter((claim) => !isVerified(claim))) {
     console.warn(`Dropped a claim of answer ${answerId}:`, claim);
   }
 
-  await finishExtraction(answerId, { claimsStatus: "done" }, found.filter(isVerified));
+  await finishExtraction(
+    answerId,
+    { claimsStatus: "done" },
+    found.filter(isVerified),
+    extracted?.cost,
+  );
 }
 
 function isQuoted(quote: string, text: string) {
@@ -102,6 +110,7 @@ async function finishExtraction(
   answerId: string,
   result: { claimsStatus: "done" | "failed"; claimsError?: string },
   found: FoundClaim[] = [],
+  cost?: Cost,
 ) {
   await db.transaction(async (tx) => {
     const [finished] = await tx
@@ -118,6 +127,8 @@ async function finishExtraction(
         );
     }
     await queueGroupingIfLast(tx, finished.runId);
+    // After the run row is locked: the cost row's foreign key takes a share lock on the run, and two answers holding one each would deadlock waiting for the row lock.
+    if (cost) await recordCost(tx, finished.runId, "extraction", cost);
   });
 }
 
@@ -156,7 +167,7 @@ async function groupClaims(runId: string, group: Group, abortSignal: AbortSignal
     .where(eq(answers.runId, runId))
     .orderBy(asc(claimMentions.id));
   const texts = mentions.map((mention) => mention.text);
-  const groups = texts.length > 0 ? await group(texts, run.brand, abortSignal) : [];
+  const grouped = texts.length > 0 ? await group(texts, run.brand, abortSignal) : undefined;
 
   await db.transaction(async (tx) => {
     const [finished] = await tx
@@ -165,8 +176,9 @@ async function groupClaims(runId: string, group: Group, abortSignal: AbortSignal
       .where(and(eq(runs.id, runId), eq(runs.claimsStatus, "pending")))
       .returning({ id: runs.id });
     if (!finished) return;
+    if (grouped) await recordCost(tx, runId, "grouping", grouped.cost);
     if (mentions.length > 0) await queuePicking(tx, runId);
-    for (const indexes of everyClaimOnce(groups, mentions.length)) {
+    for (const indexes of everyClaimOnce(grouped?.groups ?? [], mentions.length)) {
       const members = indexes.map((index) => mentions[index]);
       const [claim] = await tx
         .insert(claims)
