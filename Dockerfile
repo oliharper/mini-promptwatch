@@ -1,8 +1,6 @@
-# One image for every process: the compose services only change the command.
 FROM node:26-slim AS base
 WORKDIR /app
 COPY package.json ./
-# Installs the exact pnpm version pinned in package.json ("packageManager").
 RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 

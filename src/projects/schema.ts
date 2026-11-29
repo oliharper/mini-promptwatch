@@ -7,8 +7,6 @@ export const projects = pgTable("projects", {
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
-// The questions a buyer would ask. Each run copies the text it sends, so editing
-// or deleting a prompt changes only future runs, never stored results.
 export const prompts = pgTable("prompts", {
   id: uuid().primaryKey().defaultRandom(),
   projectId: uuid()

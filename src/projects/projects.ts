@@ -3,7 +3,6 @@ import { z } from "zod";
 import { db } from "../db/client.ts";
 import { projects, prompts } from "./schema.ts";
 
-// People type "promptwatch.com", so a missing scheme gets https:// before the URL check.
 const websiteUrl = z
   .string()
   .trim()

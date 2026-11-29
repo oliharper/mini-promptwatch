@@ -1,10 +1,9 @@
 name: mini-promptwatch
 
-# Shared by the three services built from this repository.
 x-app: &app
   build: .
   image: mini-promptwatch
-  environment:
+  environment: &env
     DATABASE_URL: postgres://promptwatch:promptwatch@db:5432/promptwatch
 
 services:
@@ -41,6 +40,12 @@ services:
   worker:
     <<: *app
     command: ["node", "src/worker.ts"]
+    restart: unless-stopped
+    environment:
+      <<: *env
+      MODELS: ${MODELS:-fake}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

@@ -19,7 +19,7 @@ export function ProjectForm() {
         </p>
       )}
 
-      {/* type="text", not "url": the browser would reject "promptwatch.com" without https:// */}
+      {/* Not type="url": the browser would reject "promptwatch.com" without https:// */}
       <label className="grid gap-1">
         Website
         <Input

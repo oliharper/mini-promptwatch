@@ -1,7 +1,14 @@
 import { notFound } from "next/navigation";
 import { getProject, listPrompts } from "../../../projects/projects.ts";
-import { TextLink } from "../../components.tsx";
-import { addPromptAction, deletePromptAction, updatePromptAction } from "../actions.ts";
+import { trackedModels } from "../../../runs/models.ts";
+import { listRuns } from "../../../runs/runs.ts";
+import { Button, TextLink, Time } from "../../components.tsx";
+import {
+  addPromptAction,
+  deletePromptAction,
+  startRunAction,
+  updatePromptAction,
+} from "../actions.ts";
 import { PromptForm } from "./prompt-form.tsx";
 
 export default async function ProjectPage({ params }: PageProps<"/projects/[id]">) {
@@ -9,6 +16,7 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
   const project = await getProject(id);
   if (!project) notFound();
   const prompts = await listPrompts(id);
+  const runs = await listRuns(id);
 
   return (
     <main>
@@ -32,6 +40,28 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[id]"
         ))}
       </ol>
       <PromptForm label="New question" submitLabel="Add" action={addPromptAction.bind(null, id)} />
+
+      <h2 className="mt-8 text-xl font-bold">Runs</h2>
+      <p className="mb-4 text-neutral-500">
+        A run asks every question to {trackedModels.map((model) => model.name).join(" and ")}.
+      </p>
+      <form action={startRunAction.bind(null, id)}>
+        <Button type="submit" disabled={prompts.length === 0}>
+          Run prompts
+        </Button>
+      </form>
+      <ul className="my-4 grid gap-1">
+        {runs.map((run) => (
+          <li key={run.id}>
+            <TextLink href={`/projects/${id}/runs/${run.id}`}>
+              <Time date={run.createdAt} />
+            </TextLink>{" "}
+            <span className="text-neutral-500">
+              {run.done} done, {run.failed} failed, {run.pending} waiting
+            </span>
+          </li>
+        ))}
+      </ul>
     </main>
   );
 }

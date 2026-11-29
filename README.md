@@ -10,7 +10,15 @@ Requires Docker.
 docker compose up --build
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000, create a project with a few questions and click "Run prompts".
+
+Out of the box the answers come from fake models: no keys, no cost. To get real answers, put these in `.env` (see `.env.example`) before `docker compose up`:
+
+| `MODELS` | Who answers                                                                   | Needs                |
+| -------- | ----------------------------------------------------------------------------- | -------------------- |
+| `fake`   | A fixed answer, no network. The default.                                      | nothing              |
+| `claude` | Claude Haiku with web search stands in for both tracked models.               | `ANTHROPIC_API_KEY`  |
+| `live`   | GPT-6.2 Sol and Gemini 4 Hydrogen with web search, through Vercel AI Gateway. | `AI_GATEWAY_API_KEY` |
 
 ## Develop
 
@@ -31,12 +39,13 @@ After changing a `schema.ts`, run `pnpm db:generate` to create the SQL migration
 
 ```bash
 pnpm format:check && pnpm lint && pnpm typecheck
-pnpm test:e2e     # starts the docker compose stack, or reuses a running one
+pnpm test         # integration tests on a throwaway Postgres in Docker, fake models
+pnpm test:e2e     # starts the docker compose stack with fake models, or reuses a running one
 ```
 
 ## Decisions
 
-- The job queue (pg-boss) lives in the same Postgres as the data, so a row and its job are written in one transaction and no outbox is needed. The cost: the queue shares the database's resources. A separate broker pays off once a second service needs the same events or the job load starts to slow the database.
+See [docs/decisions.md](docs/decisions.md).
 
 ## Not done yet
 
