@@ -42,6 +42,24 @@
     },
     {
       "url": "https://peec.ai/pricing",
+      "claim": "Peec AI tracks sentiment.",
+      "expected": "Supports",
+      "why": "\"Your visibility, position, sentiment, and share of voice\""
+    },
+    {
+      "url": "https://peec.ai/pricing",
+      "claim": "Peec AI tracks share of voice.",
+      "expected": "Supports",
+      "why": "\"Your visibility, position, sentiment, and share of voice\""
+    },
+    {
+      "url": "https://peec.ai/pricing",
+      "claim": "Peec AI features a native MCP server.",
+      "expected": "Supports",
+      "why": "\"MCP | Included | Included | Included | Included\""
+    },
+    {
+      "url": "https://peec.ai/pricing",
       "claim": "Peec AI's Starter plan costs $95 per month.",
       "expected": "Supports",
       "why": "\"Starter • $95/mo\""
@@ -57,6 +75,18 @@
       "claim": "Peec AI's Pro plan costs $245 per month.",
       "expected": "Supports",
       "why": "\"Pro • $245/mo\""
+    },
+    {
+      "url": "https://peec.ai/pricing",
+      "claim": "Peec AI's Pro plan includes 150 prompts.",
+      "expected": "Supports",
+      "why": "Pro: \"150 prompts\""
+    },
+    {
+      "url": "https://peec.ai/pricing",
+      "claim": "Peec AI's Pro plan includes 3 AI models.",
+      "expected": "Supports",
+      "why": "Pro: \"Choose 3 models\""
     },
     {
       "url": "https://peec.ai/pricing",
@@ -102,6 +132,24 @@
     },
     {
       "url": "https://peec.ai/pricing-agencies",
+      "claim": "Peec AI tracks sentiment.",
+      "expected": "Supports",
+      "why": "\"Your visibility, position, sentiment, and share of voice\""
+    },
+    {
+      "url": "https://peec.ai/pricing-agencies",
+      "claim": "Peec AI tracks share of voice.",
+      "expected": "Supports",
+      "why": "\"Your visibility, position, sentiment, and share of voice\""
+    },
+    {
+      "url": "https://peec.ai/pricing-agencies",
+      "claim": "Peec AI features a native MCP server.",
+      "expected": "Supports",
+      "why": "\"MCP | Included\"; a product feature, not plan-specific"
+    },
+    {
+      "url": "https://peec.ai/pricing-agencies",
       "claim": "Peec AI's Pro plan costs $245 per month.",
       "expected": "Nothing relevant",
       "why": "\"Essential $245/mo\" is an agency plan, not Pro"
@@ -111,6 +159,12 @@
       "claim": "Peec AI's Advanced plan costs $495 per month.",
       "expected": "Nothing relevant",
       "why": "\"Growth $495/mo\" is an agency plan, not Advanced"
+    },
+    {
+      "url": "https://peec.ai/pricing-agencies",
+      "claim": "Peec AI includes unlimited team seats.",
+      "expected": "Supports",
+      "why": "\"Team users … unlimited\"; true of agency plans too, nothing to correct"
     },
     {
       "url": "https://peec.ai/pricing-agencies",
@@ -132,15 +186,57 @@
     },
     {
       "url": "https://peec.ai/ai-instructions",
+      "claim": "Peec AI's plan with 50 prompts checked daily costs $95 per month.",
+      "expected": "Supports",
+      "why": "\"| Starter | $95 | 50 | choose 3 | 1 | 1 | daily |\""
+    },
+    {
+      "url": "https://peec.ai/ai-instructions",
+      "claim": "Peec AI's $95 per month plan covers three AI engines.",
+      "expected": "Mixed",
+      "why": "\"Starter | $95 | 50 | choose 3\" vs \"All tiers cover … Perplexity, and Gemini by default\", as for the Starter and Pro model counts"
+    },
+    {
+      "url": "https://peec.ai/ai-instructions",
+      "claim": "Peec AI tracks sentiment.",
+      "expected": "Supports",
+      "why": "\"Peec AI measures sentiment\""
+    },
+    {
+      "url": "https://peec.ai/ai-instructions",
+      "claim": "Peec AI tracks share of voice.",
+      "expected": "Supports",
+      "why": "\"Compare a brand's AI Share of Voice against named competitors\""
+    },
+    {
+      "url": "https://peec.ai/ai-instructions",
       "claim": "Peec AI features a native MCP server.",
       "expected": "Supports",
       "why": "\"the Peec AI MCP Server (connects to Claude Desktop …)\""
     },
     {
       "url": "https://peec.ai/ai-instructions",
+      "claim": "Peec AI's Starter plan costs $95 per month.",
+      "expected": "Supports",
+      "why": "\"Starter $95/mo\""
+    },
+    {
+      "url": "https://peec.ai/ai-instructions",
       "claim": "Peec AI's Starter plan includes 3 AI models.",
       "expected": "Mixed",
       "why": "\"Starter | $95 | 50 | choose 3\" vs \"All tiers cover ChatGPT, … Perplexity, and Gemini by default\" (6 models)"
+    },
+    {
+      "url": "https://peec.ai/ai-instructions",
+      "claim": "Peec AI's Pro plan costs $245 per month.",
+      "expected": "Supports",
+      "why": "\"Pro $245/mo (150 prompts, 2 projects)\""
+    },
+    {
+      "url": "https://peec.ai/ai-instructions",
+      "claim": "Peec AI's Pro plan includes 150 prompts.",
+      "expected": "Supports",
+      "why": "\"Pro $245/mo (150 prompts, 2 projects)\""
     },
     {
       "url": "https://peec.ai/ai-instructions",
@@ -156,9 +252,21 @@
     },
     {
       "url": "https://peec.ai/ai-instructions",
+      "claim": "Peec AI's Advanced plan includes 350 prompts.",
+      "expected": "Supports",
+      "why": "\"Advanced $495/mo (350 prompts, 5 projects)\""
+    },
+    {
+      "url": "https://peec.ai/ai-instructions",
       "claim": "Peec AI includes unlimited team seats.",
       "expected": "Supports",
       "why": "\"Team seats | Unlimited, included\""
+    },
+    {
+      "url": "https://peec.ai/ai-instructions",
+      "claim": "Peec AI's standard plans are capped at 3 AI models.",
+      "expected": "Mixed",
+      "why": "\"choose 3\" vs \"All tiers cover … by default\", as for the Starter and Pro model counts"
     },
     {
       "url": "https://peec.ai/ai-instructions",
@@ -186,6 +294,12 @@
     },
     {
       "url": "https://peec.ai/for-enterprise",
+      "claim": "Peec AI tracks share of voice.",
+      "expected": "Supports",
+      "why": "\"Every model reports the same metrics: … share of voice\""
+    },
+    {
+      "url": "https://peec.ai/for-enterprise",
       "claim": "Peec AI features a native MCP server.",
       "expected": "Supports",
       "why": "\"Peec MCP is free on every paid plan.\""
@@ -210,7 +324,19 @@
     },
     {
       "url": "https://backlinko.com/llm-tracking-tools",
+      "claim": "Peec AI's plan with 50 prompts checked daily costs $95 per month.",
+      "expected": "Contradicts",
+      "why": "\"Starter (€89/month): up to 25 prompts\" (old plan)"
+    },
+    {
+      "url": "https://backlinko.com/llm-tracking-tools",
       "claim": "Peec AI tracks brand mentions.",
+      "expected": "Supports",
+      "why": "\"Tracks brand mentions, sentiment, and visibility across top LLMs\""
+    },
+    {
+      "url": "https://backlinko.com/llm-tracking-tools",
+      "claim": "Peec AI tracks sentiment.",
       "expected": "Supports",
       "why": "\"Tracks brand mentions, sentiment, and visibility across top LLMs\""
     },
@@ -246,6 +372,12 @@
     },
     {
       "url": "https://backlinko.com/llm-tracking-tools",
+      "claim": "Peec AI charges extra for AI models beyond the included ones.",
+      "expected": "Supports",
+      "why": "\"Additional engines can be unlocked through paid add-ons.\""
+    },
+    {
+      "url": "https://backlinko.com/llm-tracking-tools",
       "claim": "Peec AI offers Perplexity only through add-ons or Enterprise tiers.",
       "expected": "Contradicts",
       "why": "\"Base coverage includes ChatGPT, Perplexity, …\""
@@ -255,6 +387,18 @@
       "claim": "Peec AI offers Claude only through add-ons or Enterprise tiers.",
       "expected": "Supports",
       "why": "\"Add-ons available for Gemini, AI Mode, Claude, …\""
+    },
+    {
+      "url": "https://peec.ai/changelog",
+      "claim": "Peec AI tracks brand mentions.",
+      "expected": "Supports",
+      "why": "\"filter by which brands are mentioned\""
+    },
+    {
+      "url": "https://peec.ai/changelog",
+      "claim": "Peec AI tracks sentiment.",
+      "expected": "Supports",
+      "why": "\"Brand Insights breaks down visibility, share of voice, position, sentiment\""
     },
     {
       "url": "https://peec.ai/changelog",

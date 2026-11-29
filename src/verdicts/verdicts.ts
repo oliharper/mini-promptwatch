@@ -203,18 +203,27 @@ export type JudgedClaim<Claim extends { id: string }> = ReturnType<
 
 export type SpeakingSource = JudgedClaim<{ id: string }>["sources"][number];
 
+export function brandPagesDisagree(labels: { label: Label; onBrandSite: boolean }[]) {
+  const onBrandSite = labels.filter((source) => source.onBrandSite).map((source) => source.label);
+  return (
+    onBrandSite.includes("Mixed") ||
+    (onBrandSite.includes("Supports") && onBrandSite.includes("Contradicts"))
+  );
+}
+
 export function needsUpdate<Claim extends { id: string }>(judged: JudgedClaim<Claim>[]) {
-  const flagged = judged.flatMap((claim) => {
-    const quotes = claim.sources
-      .filter(({ source }) => source.onBrandSite)
-      .flatMap(({ source, quotes }) => quotes.map((quote) => ({ ...quote, source })))
-      .filter((quote) => quote.stance !== "related");
-    const supporting = quotes.filter((quote) => quote.stance === "supports");
-    const contradicting = quotes.filter((quote) => quote.stance === "contradicts");
-    if (supporting.length === 0 || contradicting.length === 0) return [];
-    const pages = [...new Map(quotes.map(({ source }) => [source.id, source])).values()];
-    return [{ claim, supporting, contradicting, pages }];
-  });
+  const flagged = judged
+    .filter((claim) => brandPagesDisagree(claim.sources))
+    .map((claim) => {
+      const quotes = claim.sources
+        .filter(({ source }) => source.onBrandSite)
+        .flatMap(({ source, quotes }) => quotes.map((quote) => ({ ...quote, source })))
+        .filter((quote) => quote.stance !== "related");
+      const supporting = quotes.filter((quote) => quote.stance === "supports");
+      const contradicting = quotes.filter((quote) => quote.stance === "contradicts");
+      const pages = [...new Map(quotes.map(({ source }) => [source.id, source])).values()];
+      return { claim, supporting, contradicting, pages };
+    });
   const byPages = Map.groupBy(flagged, ({ pages }) => pages.map((page) => page.id).join());
   return [...byPages.values()].map((group) => ({
     pages: group[0].pages,
