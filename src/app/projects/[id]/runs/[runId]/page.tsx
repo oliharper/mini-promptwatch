@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { countClaims, getClaims, type CountedClaim } from "#claims/claims.ts";
+import { getCosts } from "#costs/costs.ts";
 import { isNamed, visibility } from "#mentions/mentions.ts";
 import { getProject } from "#projects/projects.ts";
 import { modelName, trackedModels } from "#runs/models.ts";
@@ -16,6 +17,7 @@ import {
 } from "#verdicts/verdicts.ts";
 import { TextLink, Time } from "#app/components.tsx";
 import { RefreshEvery } from "./refresh-every.tsx";
+import { CostTable } from "./costs.tsx";
 import { AccuracyTable, NeedsUpdate, PagesSay } from "./verdicts.tsx";
 
 export default async function RunPage({ params }: PageProps<"/projects/[id]/runs/[runId]">) {
@@ -30,6 +32,7 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
     runSources,
     await getEvidence(runId),
   );
+  const costs = await getCosts(runId);
   const quoteHref = `/projects/${id}/runs/${runId}/quotes`;
   const brands = [
     { name: project.brandName, otherNames: project.otherNames },
@@ -96,6 +99,13 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
           <AccuracyTable accuracy={accuracy(judged)} />
         </>
       )}
+
+      <h2 className="mt-8 text-xl font-bold">Cost</h2>
+      <p className="mb-4 text-neutral-500">
+        What the model calls of this run cost, as billed by Vercel AI Gateway or priced from
+        Anthropic's token prices. Calls that failed are not counted.
+      </p>
+      <CostTable costs={costs} />
 
       <h2 className="mt-8 text-xl font-bold">Claims</h2>
       <Claims

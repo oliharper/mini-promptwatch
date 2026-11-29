@@ -2,6 +2,7 @@ import { generateText } from "ai";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
 import { queueExtraction, queueGroupingIfLast } from "#claims/claims.ts";
+import { costOf, recordCost } from "#costs/costs.ts";
 import { db } from "#db/client.ts";
 import { projects, prompts } from "#projects/schema.ts";
 import { type DeadJob, getSender, isPermanent, lastError, type QueuedJob } from "#queue.ts";
@@ -117,6 +118,7 @@ async function answerPrompt(
         answeredAt: new Date(),
       })
       .where(eq(answers.id, answerId));
+    await recordCost(tx, answer.runId, "answer", costOf(result));
     await queueExtraction(tx, answerId);
   });
 }

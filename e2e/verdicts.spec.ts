@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("a run checks its claims against the pages, with an outcome per claim, quotes to check, brand pages that disagree and accuracy per model", async ({
+test("a run checks its claims against the pages, with an outcome per claim, quotes to check, brand pages that disagree, accuracy per model and the cost of its model calls", async ({
   page,
 }) => {
   await page.goto("/projects/new");
@@ -27,6 +27,16 @@ test("a run checks its claims against the pages, with an outcome per claim, quot
     /^\d+$/,
     /^\d+$/,
   ]);
+
+  await expect(page.getByRole("table", { name: "Cost" }).getByRole("rowheader")).toHaveText([
+    "Answers",
+    "Reading claims",
+    "Grouping claims",
+    "Picking pages",
+    "Checking pages",
+    "Total",
+  ]);
+  await expect(page.getByRole("row", { name: /^Total/ })).toContainText("$0.0000");
 
   const flag = page
     .getByRole("listitem")

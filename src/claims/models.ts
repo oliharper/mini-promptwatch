@@ -1,5 +1,6 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
+import { type Cost, costOf, FREE } from "#costs/costs.ts";
 import { type InternalModel, internalModel, type Mode } from "#models.ts";
 import savedClaims from "./fake-claims.json" with { type: "json" };
 
@@ -17,13 +18,13 @@ export type Extract = (
   answer: Answer,
   brand: string,
   abortSignal: AbortSignal,
-) => Promise<FoundClaim[]>;
+) => Promise<{ claims: FoundClaim[]; cost: Cost }>;
 
 export type Group = (
   claims: string[],
   brand: string,
   abortSignal: AbortSignal,
-) => Promise<number[][]>;
+) => Promise<{ groups: number[][]; cost: Cost }>;
 
 export function claimSteps(mode: Mode) {
   if (mode === "fake") return { extract: fakeExtract, group: groupSameText };
@@ -32,7 +33,7 @@ export function claimSteps(mode: Mode) {
 
 export function extractWith(settings: InternalModel): Extract {
   return async (answer, brand, abortSignal) => {
-    const { output } = await generateText({
+    const result = await generateText({
       ...settings,
       system: extractionInstructions(brand),
       prompt: answer.text,
@@ -40,13 +41,13 @@ export function extractWith(settings: InternalModel): Extract {
       maxRetries: 0,
       abortSignal,
     });
-    return output.claims;
+    return { claims: result.output.claims, cost: costOf(result) };
   };
 }
 
 export function groupWith(settings: InternalModel): Group {
   return async (claims, brand, abortSignal) => {
-    const { output } = await generateText({
+    const result = await generateText({
       ...settings,
       system: groupingInstructions(brand),
       prompt: claims.map((claim, index) => `${index}. ${claim}`).join("\n"),
@@ -54,17 +55,21 @@ export function groupWith(settings: InternalModel): Group {
       maxRetries: 0,
       abortSignal,
     });
-    return output.groups;
+    return { groups: result.output.groups, cost: costOf(result) };
   };
 }
 
 const fakeClaims: Record<string, FoundClaim[]> = savedClaims;
 
-const fakeExtract: Extract = async (answer) => fakeClaims[answer.trackedModel];
+const fakeExtract: Extract = async (answer) => ({
+  claims: fakeClaims[answer.trackedModel],
+  cost: FREE,
+});
 
-const groupSameText: Group = async (claims) => [
-  ...Map.groupBy(claims.keys(), (index) => claims[index]).values(),
-];
+const groupSameText: Group = async (claims) => ({
+  groups: [...Map.groupBy(claims.keys(), (index) => claims[index]).values()],
+  cost: FREE,
+});
 
 const extractionInstructions = (brand: string) => `\
 You read an answer that an AI assistant gave to a person, and list the facts it states about ${brand}, so that each one can later be checked against ${brand}'s own website and ${brand} sees where AI assistants are wrong about it.

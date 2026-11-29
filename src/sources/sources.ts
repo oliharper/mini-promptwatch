@@ -1,6 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
 import { claimMentions, claims } from "#claims/schema.ts";
+import { recordCost } from "#costs/costs.ts";
 import { db, type Transaction } from "#db/client.ts";
 import { isNamed } from "#mentions/mentions.ts";
 import { projects } from "#projects/schema.ts";
@@ -79,8 +80,8 @@ async function pickSources(
           run.brand,
           abortSignal,
         )
-      : [];
-  const picked = [...new Set(picks)]
+      : undefined;
+  const picked = [...new Set(picks?.pages)]
     .filter((index) => index >= 0 && index < candidates.length)
     .slice(0, MAX_PICKED)
     .map((index) => candidates[index]);
@@ -97,7 +98,9 @@ async function pickSources(
       .set({ sourcesStatus: "done" })
       .where(and(eq(runs.id, runId), eq(runs.sourcesStatus, "pending")))
       .returning({ id: runs.id });
-    if (!finished || rows.length === 0) return;
+    if (!finished) return;
+    if (picks) await recordCost(tx, runId, "picking", picks.cost);
+    if (rows.length === 0) return;
     const created = await tx.insert(sources).values(rows).returning({ id: sources.id });
     const boss = await getSender();
     const jobs = created.map(({ id }) => ({ data: { sourceId: id } satisfies ReadJob }));

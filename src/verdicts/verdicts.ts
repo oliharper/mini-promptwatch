@@ -1,6 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
 import { claims } from "#claims/schema.ts";
+import { recordCost } from "#costs/costs.ts";
 import { db, type Transaction } from "#db/client.ts";
 import { projects } from "#projects/schema.ts";
 import { type DeadJob, getSender, isPermanent, lastError, type QueuedJob } from "#queue.ts";
@@ -63,7 +64,7 @@ async function checkSource(sourceId: string, judge: Judge, abortSignal: AbortSig
     .where(eq(claims.runId, source.runId))
     .orderBy(asc(claims.id));
   const text = source.text ?? "";
-  const quoted = await judge(
+  const { evidence: quoted, cost } = await judge(
     runClaims.map((claim) => claim.text),
     { url: source.url, title: source.title, text },
     source.brand,
@@ -91,7 +92,9 @@ async function checkSource(sourceId: string, judge: Judge, abortSignal: AbortSig
       .set({ checkStatus: "done" })
       .where(and(eq(sources.id, sourceId), eq(sources.checkStatus, "pending")))
       .returning({ id: sources.id });
-    if (finished && rows.length > 0) await tx.insert(evidence).values(rows);
+    if (!finished) return;
+    await recordCost(tx, source.runId, "check", cost);
+    if (rows.length > 0) await tx.insert(evidence).values(rows);
   });
 }
 

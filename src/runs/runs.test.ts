@@ -9,6 +9,7 @@ import {
   updatePrompt,
 } from "#projects/projects.ts";
 import { EXTRACT_QUEUE, GROUP_QUEUE } from "#claims/claims.ts";
+import { getCosts } from "#costs/costs.ts";
 import { getSender } from "#queue.ts";
 import { type FakeAnswer, fakeModel } from "#models.ts";
 import type { ModelCall } from "./models.ts";
@@ -104,6 +105,7 @@ test("a run asks every prompt to every tracked model and stores the answers", as
     });
   }
   expect(await listRuns(projectId)).toMatchObject([{ id: runId, done: 4, failed: 0, pending: 0 }]);
+  expect(await getCosts(runId)).toEqual([{ step: "answer", model: "fake", calls: 4, usd: 0 }]);
   const boss = await getSender();
   for (const { id } of done?.answers ?? []) {
     expect(await boss.findJobs(EXTRACT_QUEUE, { data: { answerId: id } })).toHaveLength(1);

@@ -1,5 +1,6 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
+import { type Cost, costOf, FREE } from "#costs/costs.ts";
 import { type InternalModel, internalModel, type Mode } from "#models.ts";
 import savedPages from "./fake-sources.json" with { type: "json" };
 import { type PageResult, pageResult, readPage } from "./reading.ts";
@@ -12,7 +13,7 @@ export type PickSources = (
   urls: string[],
   brand: string,
   abortSignal: AbortSignal,
-) => Promise<number[]>;
+) => Promise<{ pages: number[]; cost: Cost }>;
 
 export type Read = (url: string, abortSignal: AbortSignal) => Promise<PageResult>;
 
@@ -25,7 +26,7 @@ const pickedPages = z.object({ pages: z.array(z.number().int()) });
 
 export function pickWith(settings: InternalModel): PickSources {
   return async (claims, urls, brand, abortSignal) => {
-    const { output } = await generateText({
+    const result = await generateText({
       ...settings,
       system: pickingInstructions(brand),
       prompt: [
@@ -39,7 +40,7 @@ export function pickWith(settings: InternalModel): PickSources {
       maxRetries: 0,
       abortSignal,
     });
-    return output.pages;
+    return { pages: result.output.pages, cost: costOf(result) };
   };
 }
 
@@ -49,7 +50,7 @@ const saved = z
 
 const fakeFind: FindCandidates = async () => saved.picked;
 
-const fakePick: PickSources = async (_claims, urls) => [...urls.keys()];
+const fakePick: PickSources = async (_claims, urls) => ({ pages: [...urls.keys()], cost: FREE });
 
 const fakeRead: Read = async (url) =>
   saved.sources[url] ?? { finalUrl: url, status: "failed", error: "Not saved for fake mode" };
