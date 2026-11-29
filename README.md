@@ -22,6 +22,16 @@ Out of the box the answers come from fake models: no keys, no cost. To get real 
 
 In `claude` and `live` modes, Claude Haiku reads the claims about the brand out of every answer and picks the brand's pages to check them against, and the worker reads those pages and the pages the answers cite. In `fake` mode the saved answers describe tools such as Peec AI, so a project with the brand Peec AI shows their claims, and the pages come from a saved copy of peec.ai and the pages the answers cite.
 
+## Claims, evidence and verdicts
+
+A claim is a fact about the brand that an answer states, such as "the Pro plan costs $245 per month". Every page read for the run is checked against all its claims: the model quotes the passages that support, contradict or relate to each claim, and the code keeps a quote only if it is on the page word for word. Each quote links to the stored page text with the quote highlighted.
+
+A page Supports a claim when it has only supporting quotes, Contradicts when only contradicting ones, Mixed when both and Nothing relevant otherwise. A claim is Confirmed or Conflicting by the brand's own pages, or by other sites when the brand's pages settle nothing: any page that contradicts it makes it Conflicting, else any that supports it makes it Confirmed, else it is Inconclusive. A claim needs an update when the brand's own pages both support and contradict it.
+
+**Accuracy** is the share of statements that are confirmed: confirmed statements divided by all statements, per model and overall. A statement is one claim stated as fact in one answer; unsure statements are not counted.
+
+Checking the pages of a 6-prompt live run costs about $0.5 with Claude Haiku, next to about $1 for the answers.
+
 ## Develop
 
 Requires Node 26 and pnpm (version pinned in `package.json`).
@@ -52,5 +62,6 @@ See [docs/decisions.md](docs/decisions.md).
 ## Not done yet
 
 - Pages are read as the server sends them: text that only JavaScript draws, PDFs and pages behind bot protection (G2, Reddit, Trustpilot) are not read.
+- A page that describes several offerings (plans for agencies next to plans for brands) can contradict a claim meant for one of them; about 1 check in 40 returns quotes for only one claim.
 - No users or sign-in: anyone who can open the app can change every project.
 - Projects cannot be deleted, and their brand name and website cannot be changed.

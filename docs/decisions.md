@@ -234,3 +234,55 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 - **Chose:** what more than one feature uses to call a model sits in `src/models.ts`: the modes (`fake`, `claude`, `live`), the internal model that reads claims and picks pages, and the fake model for tests and fake mode. Each feature's `models.ts` keeps its own instructions and steps; `src/runs/models.ts` keeps the tracked models. Whether a page is on the brand's site is decided by `getSources`, so the run page and later checks read the same answer.
 - **Costs:** one more top-level file.
+
+## Each page is checked in one call for all the run's claims
+
+- **Chose:** once a page is read, the same transaction queues one job that checks it against all of the run's claims, eight pages at a time, with the retries and dead letter queue of reading. A page on another site that never names the brand is not checked and costs nothing; every page on the brand's site is checked. The model quotes the page and gives each quote a stance; the code keeps a quote only if the page's text contains it exactly, and drops quotes for claims that do not exist.
+- **Turned down:** one call per claim and page: 24 claims and 34 pages are 816 calls instead of 34, each repeating the page. One job for the whole run after the last page: a retry would check every page again. Quote matching that ignores quotes, dashes and markdown: 7 of 478 quotes were lost, all on one markdown page that bolds its words with `**`.
+- **Costs:** a long page (the changelog, about 15,000 tokens) is read once with every claim, so a claim may be missed among many; about 1 call in 40 returned quotes for only one claim, which the code cannot tell from a page that says little.
+- **Revisit when:** the exact match loses more than 1 quote in 20; then match after normalizing quotes, dashes and `*`.
+
+## Pages are checked by Claude Haiku 5.5 at high effort
+
+- **Chose:** `judgeModel` in `src/models.ts`, with "Think the problem through before you answer." like the other prompts. The instructions say that a page may describe several offerings (plans for agencies next to plans for brands) and that a passage contradicts a claim only about the same offering. Compared one request at a time on Peec AI's pricing page against 24 claims from the fake answers:
+
+  |                  | Haiku medium | Haiku high | Sonnet medium | Opus medium |
+  | ---------------- | ------------ | ---------- | ------------- | ----------- |
+  | Cost             | $0.004       | $0.007     | $0.027        | $0.082      |
+  | Seconds          | 25           | 49         | 8             | 22          |
+  | Real conflict    | found        | found      | missed        | found       |
+  | Quotes not found | 0            | 0          | 0             | 0           |
+
+  The real conflict: "Perplexity only through add-ons or Enterprise", which the page contradicts. Sonnet did not think at all; Opus thought and quoted best; Haiku at high effort agreed with Opus on the contested claims. All 34 saved pages cost $0.12 at high effort and took under 2 minutes eight at a time.
+
+- **Turned down:** Opus, about 12 times the cost of Haiku high for slightly better quotes; Sonnet, which skips thinking here.
+- **Costs:** about $0.10 for the pages of a fake run. Pages about several offerings still produce arguable contradictions: on the agency pricing page, "only through add-ons or Enterprise" is contradicted by an agency plan that includes it.
+
+## The code turns quotes into verdicts
+
+- **Chose:** the model gives each quote a stance (supports, contradicts or related), and the code derives the page's verdict: only supporting quotes is Supports, only contradicting is Contradicts, both is Mixed, none is Nothing relevant. The claim's outcome comes from the brand's own pages when one of them Supports or Contradicts it, otherwise from other sites: any Contradicts is Conflicting, else any Supports is Confirmed, else Inconclusive. Mixed decides neither way. Only quotes, stances and each page's check status are stored; verdicts, outcomes, Needs update and accuracy are computed when the run page opens.
+- **Turned down:** the model labelling each page: it would have to be trusted for a label the quotes already decide, and a dropped quote could not change it. All sites counting equally: in the saved run 7 of 11 conflicts came from third-party pages quoting old or euro prices against the brand's current pricing page. Mixed counting as Conflicting: a page with plans for two kinds of customers made most claims about it conflicting.
+- **Costs:** an outdated brand page wins over a correct review; a claim is Inconclusive when its pages only relate to it.
+
+## Needs update flags brand pages that disagree
+
+- **Chose:** a claim needs an update when pages on the brand's site hold both a quote that supports it and one that contradicts it, on two pages or on the same page. Flags are grouped by the pages involved, since one stale page usually causes several, and show both quotes with each page's date; the app does not decide which page is right.
+- **Turned down:** flagging pages whose verdict is Contradicts or Mixed: it missed the one real inconsistency in the saved site (the AI instructions page says all plans cover every model by default, the pricing page says "Choose 3 models"), because that page was Mixed.
+- **Costs:** a claim that is true of one plan and false of another can be flagged although no page is out of date.
+
+## Accuracy counts statements
+
+- **Chose:** accuracy is the share of statements that are confirmed, per model and overall. A statement is one claim stated as fact in one answer: an answer that states a claim twice counts once, and unsure statements are not counted. Conflicting and inconclusive statements are shown next to it.
+- **Turned down:** the share of distinct claims, which gives a fact repeated by every answer the weight of one said once.
+- **Costs:** inconclusive statements lower accuracy although nothing contradicts them; with few pages a model's accuracy says more about what was read than about the model.
+
+## A quote is checked on our copy of the page
+
+- **Chose:** each quote links to a page of the app that shows the stored text around it, the quote highlighted, and a link to the original page.
+- **Turned down:** a link to the original with a text fragment (`#:~:text=`): table rows are stored with their cells joined by " | ", which the live page does not contain, and the page may have changed since the run.
+- **Costs:** the reader trusts our copy of the page, read at the time of the run.
+
+## Fake checks are saved real ones
+
+- **Chose:** in fake mode the check returns the quotes Claude Haiku at high effort gave for the 34 saved pages that are on Peec AI's site or name it (`src/verdicts/fake-evidence.json`), matched to the run's claims by their text. The code checks still run on them.
+- **Costs:** fake verdicts exist only for claims worded as in the saved answers.

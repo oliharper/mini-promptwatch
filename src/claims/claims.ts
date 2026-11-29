@@ -249,3 +249,5 @@ export function countClaims(runClaims: RunClaim[], runAnswers: Answer[]) {
   });
   return counted.toSorted((a, b) => b.stated - a.stated);
 }
+
+export type CountedClaim = ReturnType<typeof countClaims>[number];

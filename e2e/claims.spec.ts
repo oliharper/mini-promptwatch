@@ -12,11 +12,14 @@ test("a run lists the facts the answers state about the brand, with counts per m
   await expect(page.getByLabel("Question", { exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Run prompts" }).click();
 
+  await page.getByText(/^Confirmed: /).click({ timeout: 20_000 });
+  await page.getByText(/^Inconclusive: /).click();
   const claim = (text: string) => page.getByRole("row").filter({ hasText: text });
-  await expect(claim("Peec AI tracks sentiment.").getByRole("cell")).toHaveText(
-    [/^Peec AI tracks sentiment\./, "1 of 1", "0 of 1"],
-    { timeout: 20_000 },
-  );
+  await expect(claim("Peec AI tracks sentiment.").getByRole("cell")).toHaveText([
+    /^Peec AI tracks sentiment\./,
+    "1 of 1",
+    "0 of 1",
+  ]);
   const proPrice = claim("Peec AI's Pro plan costs $245 per month.");
   await expect(proPrice.getByRole("cell")).toHaveText([/^Peec AI's Pro plan/, "0 of 1", "1 of 1"]);
 
