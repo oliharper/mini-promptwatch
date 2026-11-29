@@ -1,15 +1,7 @@
-import { anthropic, type AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import type { Mode } from "#runs/models.ts";
+import { type InternalModel, internalModel, type Mode } from "#models.ts";
 import savedClaims from "./fake-claims.json" with { type: "json" };
-
-export type ClaimsModel = Pick<Parameters<typeof generateText>[0], "model" | "providerOptions">;
-
-export const claimsModel: ClaimsModel = {
-  model: anthropic("claude-haiku-5-5"),
-  providerOptions: { anthropic: { effort: "medium" } satisfies AnthropicLanguageModelOptions },
-};
 
 const foundClaims = z.object({
   claims: z.array(z.object({ claim: z.string(), quote: z.string(), unsure: z.boolean() })),
@@ -35,10 +27,10 @@ export type Group = (
 
 export function claimSteps(mode: Mode) {
   if (mode === "fake") return { extract: fakeExtract, group: groupSameText };
-  return { extract: extractWith(claimsModel), group: groupWith(claimsModel) };
+  return { extract: extractWith(internalModel), group: groupWith(internalModel) };
 }
 
-export function extractWith(settings: ClaimsModel): Extract {
+export function extractWith(settings: InternalModel): Extract {
   return async (answer, brand, abortSignal) => {
     const { output } = await generateText({
       ...settings,
@@ -52,7 +44,7 @@ export function extractWith(settings: ClaimsModel): Extract {
   };
 }
 
-export function groupWith(settings: ClaimsModel): Group {
+export function groupWith(settings: InternalModel): Group {
   return async (claims, brand, abortSignal) => {
     const { output } = await generateText({
       ...settings,

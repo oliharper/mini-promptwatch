@@ -146,7 +146,7 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 ## Claims are read by Claude Haiku 5.5
 
-- **Chose:** Claude Haiku 5.5 at medium effort for both the extraction and the grouping (`claimsModel` in `src/claims/models.ts`), with "Think the problem through before you answer." at the end of both instructions. Haiku thinks before it answers at medium and low effort; in a small check it left fewer lists unsplit with the line than without it. The two prompts are 1,800 to 3,300 tokens, well under the 100,000 above which Haiku costs five times more.
+- **Chose:** Claude Haiku 5.5 at medium effort for both the extraction and the grouping (`internalModel` in `src/models.ts`), with "Think the problem through before you answer." at the end of both instructions. Haiku thinks before it answers at medium and low effort; in a small check it left fewer lists unsplit with the line than without it. The two prompts are 1,800 to 3,300 tokens, well under the 100,000 above which Haiku costs five times more.
 - **Turned down:**
   - Claude Sonnet 5.5 at medium effort, the first choice. It does not think on extraction, even with the line, explicit adaptive thinking or high effort, and costs about ten times more. Checked one request at a time on the saved Gemini answer and on a Claude Haiku answer to "How much does Peec AI cost and what does each plan include?":
 
@@ -180,7 +180,7 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 ## Pages are picked by Claude Haiku 5.5
 
-- **Chose:** one call per run with the same model and effort as the claims (`claimsModel`). It gets the claims and the numbered candidates and returns up to 15 numbers; the code drops repeats and numbers outside the list, so the model cannot make up an address. Checked once on 65 claims about Peec AI and its 200 addresses: it picked the pricing, enterprise, agency pricing, product, connector and MCP pages, and every fact checked by hand (prices, annual discount, credits, SSO, API, models, countries) was on at least one of them. About $0.001 and 5 seconds a run.
+- **Chose:** one call per run with the same model and effort as the claims (`internalModel`). It gets the claims and the numbered candidates and returns up to 15 numbers; the code drops repeats and numbers outside the list, so the model cannot make up an address. Checked once on 65 claims about Peec AI and its 200 addresses: it picked the pricing, enterprise, agency pricing, product, connector and MCP pages, and every fact checked by hand (prices, annual discount, credits, SSO, API, models, countries) was on at least one of them. About $0.001 and 5 seconds a run.
 - **Turned down:** Claude Sonnet 5.5, about ten times the cost for a choice Haiku already made well.
 - **Costs:** two of the 15 picks were weak (a demo page and the changelog).
 
@@ -222,3 +222,15 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 - **Turned down:** fake timers in e2e: the waits are in the worker and the browser, separate processes a test cannot fast-forward.
 - **Costs:** the e2e test of reading pages waits up to 15 seconds, since every run reads 46 saved pages and parallel tests share eight readers.
 - **Revisit when:** a test waits on something other than the queue.
+
+## Types are derived and checked, never asserted
+
+- **Chose:** a type comes from where the data is defined: a table's columns from the Drizzle schema (`$inferSelect`, `$inferInsert`, narrowed with `Pick` to the columns a function reads), a query's rows from the query function, data from outside the code (a JSON fixture, a job's error, a model's output) from the Zod schema it is parsed with. The module that owns a function exports the names of the types others need (`Run`, `RunClaim`, `Source`), so no caller digs them out with `ReturnType`. Casts (`as`), `!` and `any` are not used; a runtime check that proves a type is a type guard. `lint/types.js` rejects all three and the digging, and its messages say what to write instead.
+- **Turned down:** writing row types by hand (a second copy of the schema that can drift from it); `as` for JSON fixtures (TypeScript reads `"read"` in a JSON file as `string`, and a cast would accept a file of any shape); `noUncheckedIndexedAccess`, which reports 71 places, mostly `const [row] = ...` after a lookup by id that always finds the row.
+- **Costs:** a fixture is parsed when fake mode loads; a few Zod schemas exist only to check data the code already trusts, such as the test server's port.
+- **Revisit when:** a cast is the only way to type a library's value; then disable the rule on that line with a comment that says why.
+
+## Shared model settings live in `src/models.ts`
+
+- **Chose:** what more than one feature uses to call a model sits in `src/models.ts`: the modes (`fake`, `claude`, `live`), the internal model that reads claims and picks pages, and the fake model for tests and fake mode. Each feature's `models.ts` keeps its own instructions and steps; `src/runs/models.ts` keeps the tracked models. Whether a page is on the brand's site is decided by `getSources`, so the run page and later checks read the same answer.
+- **Costs:** one more top-level file.

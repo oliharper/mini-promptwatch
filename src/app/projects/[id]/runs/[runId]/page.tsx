@@ -1,11 +1,10 @@
 import { notFound } from "next/navigation";
-import { countClaims, getClaims } from "#claims/claims.ts";
+import { countClaims, getClaims, type RunClaim } from "#claims/claims.ts";
 import { isNamed, visibility } from "#mentions/mentions.ts";
 import { getProject } from "#projects/projects.ts";
-import { trackedModels } from "#runs/models.ts";
-import { isOnSite } from "#sources/site.ts";
-import { getSources } from "#sources/sources.ts";
-import { getRun } from "#runs/runs.ts";
+import { modelName, trackedModels } from "#runs/models.ts";
+import { getSources, type Source } from "#sources/sources.ts";
+import { getRun, type Run } from "#runs/runs.ts";
 import type { answers } from "#runs/schema.ts";
 import { TextLink, Time } from "#app/components.tsx";
 import { RefreshEvery } from "./refresh-every.tsx";
@@ -74,7 +73,7 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
       <Claims run={run} runClaims={runClaims} brand={project.brandName} />
 
       <h2 className="mt-8 text-xl font-bold">Sources</h2>
-      <Sources run={run} runSources={runSources} project={project} />
+      <Sources run={run} runSources={runSources} brand={project.brandName} />
 
       {[...byPrompt].map(([prompt, promptAnswers]) => (
         <section key={prompt} className="mt-8">
@@ -94,11 +93,9 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
   );
 }
 
-type Run = NonNullable<Awaited<ReturnType<typeof getRun>>>;
-
 type ClaimsProps = {
   run: Run;
-  runClaims: Awaited<ReturnType<typeof getClaims>>;
+  runClaims: RunClaim[];
   brand: string;
 };
 
@@ -174,17 +171,13 @@ function Claims({ run, runClaims, brand }: ClaimsProps) {
   );
 }
 
-type Source = Awaited<ReturnType<typeof getSources>>[number];
-
 type SourcesProps = {
   run: Run;
   runSources: Source[];
-  project: { brandName: string; websiteUrl: string };
+  brand: string;
 };
 
-function Sources({ run, runSources, project }: SourcesProps) {
-  const brand = project.brandName;
-  const onBrandSite = (source: Source) => isOnSite(addressOf(source), project.websiteUrl);
+function Sources({ run, runSources, brand }: SourcesProps) {
   if (run.claimsStatus === "pending") {
     return <p className="text-neutral-500">Pages are chosen once the claims are found.</p>;
   }
@@ -207,10 +200,13 @@ function Sources({ run, runSources, project }: SourcesProps) {
         Pages the claims are checked against: pages on {brand}&apos;s site chosen for the claims,
         and the pages the answers with claims cite.
       </p>
-      <SourceList title={`On ${brand}'s site`} sources={runSources.filter(onBrandSite)} />
+      <SourceList
+        title={`On ${brand}'s site`}
+        sources={runSources.filter((source) => source.onBrandSite)}
+      />
       <SourceList
         title="On other sites"
-        sources={runSources.filter((source) => !onBrandSite(source))}
+        sources={runSources.filter((source) => !source.onBrandSite)}
       />
     </>
   );
@@ -227,7 +223,7 @@ function SourceList({ title, sources }: { title: string; sources: Source[] }) {
       <ul className="mt-2 grid gap-1 break-all">
         {sources.map((source) => (
           <li key={source.id}>
-            <TextLink href={addressOf(source)}>{addressOf(source)}</TextLink>{" "}
+            <TextLink href={source.address}>{source.address}</TextLink>{" "}
             <span className="text-neutral-500">· {sourceState(source)}</span>
           </li>
         ))}
@@ -236,16 +232,10 @@ function SourceList({ title, sources }: { title: string; sources: Source[] }) {
   );
 }
 
-const addressOf = (source: Source) => source.finalUrl ?? source.url;
-
 function sourceState(source: Source) {
   if (source.status === "pending") return "Reading…";
   if (source.status === "failed") return `Not read: ${source.error}`;
   return [source.title, source.published ?? "no date"].filter(Boolean).join(" · ");
-}
-
-function modelName(id: string) {
-  return trackedModels.find((model) => model.id === id)?.name ?? id;
 }
 
 type AnswerProps = {

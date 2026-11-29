@@ -27,7 +27,8 @@ import {
   type ReadJob,
 } from "#sources/sources.ts";
 import { newBoss } from "./queue.ts";
-import { MODES, modelFor } from "#runs/models.ts";
+import { MODES } from "./models.ts";
+import { modelFor } from "#runs/models.ts";
 import {
   ANSWER_QUEUE,
   type AnswerJob,

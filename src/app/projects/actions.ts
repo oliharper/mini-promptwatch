@@ -24,7 +24,9 @@ export type FormState = {
 };
 
 function formValues(formData: FormData) {
-  return Object.fromEntries(formData) as Record<string, string>;
+  const values: Record<string, string> = {};
+  for (const [key, value] of formData) if (typeof value === "string") values[key] = value;
+  return values;
 }
 
 export async function createProjectAction(

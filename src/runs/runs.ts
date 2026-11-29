@@ -1,12 +1,12 @@
 import { generateText } from "ai";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
-import { fromDrizzle, type Job, type JobWithMetadata } from "pg-boss";
+import { fromDrizzle } from "pg-boss";
 import { queueExtraction, queueGroupingIfLast } from "#claims/claims.ts";
 import { db } from "#db/client.ts";
 import { projects, prompts } from "#projects/schema.ts";
-import { getSender, isPermanent, lastError } from "#queue.ts";
+import { type DeadJob, getSender, isPermanent, lastError, type QueuedJob } from "#queue.ts";
 import { type ModelCall, trackedModels } from "./models.ts";
-import { answers, type Citation, runs } from "./schema.ts";
+import { answers, answerStatus, type Citation, runs } from "./schema.ts";
 
 export const ANSWER_QUEUE = "answer";
 export const FAILED_ANSWER_QUEUE = "answer-failed";
@@ -53,7 +53,7 @@ export async function startRun(projectId: string) {
 }
 
 export async function processAnswerJob(
-  job: Pick<Job<AnswerJob>, "data" | "signal">,
+  job: QueuedJob<AnswerJob>,
   modelFor: (id: string) => ModelCall,
 ) {
   try {
@@ -64,9 +64,7 @@ export async function processAnswerJob(
   }
 }
 
-export async function processFailedAnswerJob(
-  job: Pick<JobWithMetadata<AnswerJob>, "data" | "sourceOutput">,
-) {
+export async function processFailedAnswerJob(job: DeadJob<AnswerJob>) {
   await failAnswer(job.data.answerId, lastError(job));
 }
 
@@ -141,7 +139,7 @@ async function resolveRedirect(url: string) {
   return response?.headers.get("location") ?? url;
 }
 
-const countStatus = (status: "pending" | "done" | "failed") =>
+const countStatus = (status: (typeof answerStatus.enumValues)[number]) =>
   count(sql`case when ${answers.status} = ${status} then 1 end`);
 
 export function listRuns(projectId: string) {
@@ -173,3 +171,5 @@ export async function getRun(projectId: string, runId: string) {
     .orderBy(asc(answers.id));
   return { ...run, answers: runAnswers };
 }
+
+export type Run = NonNullable<Awaited<ReturnType<typeof getRun>>>;

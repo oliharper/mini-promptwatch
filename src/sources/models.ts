@@ -1,9 +1,8 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { type ClaimsModel, claimsModel } from "#claims/models.ts";
-import type { Mode } from "#runs/models.ts";
+import { type InternalModel, internalModel, type Mode } from "#models.ts";
 import savedPages from "./fake-sources.json" with { type: "json" };
-import { type PageResult, readPage } from "./reading.ts";
+import { type PageResult, pageResult, readPage } from "./reading.ts";
 import { findCandidates } from "./site.ts";
 
 export type FindCandidates = (website: string, abortSignal: AbortSignal) => Promise<string[]>;
@@ -19,12 +18,12 @@ export type Read = (url: string, abortSignal: AbortSignal) => Promise<PageResult
 
 export function sourceSteps(mode: Mode) {
   if (mode === "fake") return { find: fakeFind, pick: fakePick, read: fakeRead };
-  return { find: findCandidates, pick: pickWith(claimsModel), read: readPage };
+  return { find: findCandidates, pick: pickWith(internalModel), read: readPage };
 }
 
 const pickedPages = z.object({ pages: z.array(z.number().int()) });
 
-export function pickWith(settings: ClaimsModel): PickSources {
+export function pickWith(settings: InternalModel): PickSources {
   return async (claims, urls, brand, abortSignal) => {
     const { output } = await generateText({
       ...settings,
@@ -44,9 +43,9 @@ export function pickWith(settings: ClaimsModel): PickSources {
   };
 }
 
-type Saved = { picked: string[]; sources: Record<string, PageResult> };
-
-const saved = savedPages as unknown as Saved;
+const saved = z
+  .object({ picked: z.array(z.string()), sources: z.record(z.string(), pageResult) })
+  .parse(savedPages);
 
 const fakeFind: FindCandidates = async () => saved.picked;
 

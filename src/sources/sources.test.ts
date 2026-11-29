@@ -1,10 +1,10 @@
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, expect, test } from "vitest";
+import { z } from "zod";
 import { claimMentions, claims } from "#claims/schema.ts";
 import { db } from "#db/client.ts";
 import { createProject } from "#projects/projects.ts";
-import { fakeModel } from "#runs/models.ts";
+import { fakeModel } from "#models.ts";
 import { answers, runs } from "#runs/schema.ts";
 import { pickWith } from "./models.ts";
 import { readPage } from "./reading.ts";
@@ -47,7 +47,8 @@ const server = createServer((request, response) => {
 
 beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, resolve));
-  site = `http://localhost:${(server.address() as AddressInfo).port}`;
+  const { port } = z.object({ port: z.number() }).parse(server.address());
+  site = `http://localhost:${port}`;
 });
 afterAll(() => {
   server.close();

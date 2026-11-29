@@ -10,7 +10,8 @@ import {
 } from "#projects/projects.ts";
 import { EXTRACT_QUEUE, GROUP_QUEUE } from "#claims/claims.ts";
 import { getSender } from "#queue.ts";
-import { fakeModel, type ModelCall } from "./models.ts";
+import { type FakeAnswer, fakeModel } from "#models.ts";
+import type { ModelCall } from "./models.ts";
 import {
   ANSWER_QUEUE,
   type AnswerJob,
@@ -51,7 +52,7 @@ async function work(modelFor: (id: string) => ModelCall) {
   for (const job of await takeJobs()) await processAnswerJob(job, modelFor);
 }
 
-const answeredWith = (answer: Parameters<typeof fakeModel>[0]) => (): ModelCall => ({
+const answeredWith = (answer: FakeAnswer) => (): ModelCall => ({
   model: fakeModel(answer),
   citedIn: "sources",
 });
