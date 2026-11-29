@@ -17,10 +17,10 @@ test("a run checks its claims against the pages, with an outcome per claim, quot
     .getByRole("row")
     .filter({ hasText: "Peec AI offers Perplexity only through add-ons or Enterprise tiers." });
   await perplexity.getByText("Peec AI offers Perplexity only").click({ timeout: 30_000 });
-  const pricingPage = perplexity
+  const instructionsPage = perplexity
     .getByRole("listitem")
-    .filter({ hasText: /^Contradicts · Pricing for Peec AI/ });
-  await expect(pricingPage).toContainText("Contradicts: «Available models | ChatGPT Perplexity");
+    .filter({ hasText: /^Contradicts · AI Instructions for Peec AI/ });
+  await expect(instructionsPage).toContainText("Contradicts: «All tiers cover ChatGPT");
 
   await expect(page.getByRole("row", { name: /^All models/ }).getByRole("cell")).toHaveText([
     /^\d+ of \d+ confirmed · \d+%$/,
@@ -37,12 +37,12 @@ test("a run checks its claims against the pages, with an outcome per claim, quot
     "Contradicts: «All tiers cover ChatGPT, Google AI Overviews, Google AI Mode, Bing AI Mode, Perplexity, and Gemini by default.»",
   );
 
-  await pricingPage.getByRole("link", { name: "Check" }).click();
+  await instructionsPage.getByRole("link", { name: "Check" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Peec AI offers Perplexity only through add-ons or Enterprise tiers.",
   );
   await expect(page.getByRole("region", { name: "Page text" }).locator("mark")).toHaveText(
-    /^Available models \| ChatGPT Perplexity/,
+    /^All tiers cover ChatGPT/,
   );
-  await expect(page.getByRole("link", { name: "https://peec.ai/pricing" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "https://peec.ai/ai-instructions" })).toBeVisible();
 });

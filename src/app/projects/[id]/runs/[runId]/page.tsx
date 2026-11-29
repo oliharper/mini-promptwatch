@@ -38,11 +38,10 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
   const byPrompt = Map.groupBy(run.answers, (answer) => answer.promptText);
   const waiting = run.answers.filter((answer) => answer.status === "pending").length;
   const failed = run.answers.filter((answer) => answer.status === "failed").length;
-  const isReading =
+  const isChecking =
     run.claimsStatus === "done" &&
-    (run.sourcesStatus === "pending" || runSources.some((source) => source.status === "pending"));
-  const checking = runSources.filter((source) => source.checkStatus === "pending").length;
-  const isChecking = run.sourcesStatus === "pending" || checking > 0;
+    (run.sourcesStatus === "pending" ||
+      runSources.some((source) => source.checkStatus === "pending"));
 
   return (
     <main>
@@ -50,7 +49,7 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
       <h1 className="mt-6 text-3xl font-bold">
         Run of <Time date={run.createdAt} />
       </h1>
-      {(run.claimsStatus === "pending" || isReading || isChecking) && <RefreshEvery seconds={1} />}
+      {(run.claimsStatus === "pending" || isChecking) && <RefreshEvery seconds={1} />}
 
       <h2 className="mt-8 text-xl font-bold">Visibility</h2>
       <p className="mb-4 text-neutral-500">

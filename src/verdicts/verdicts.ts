@@ -70,7 +70,11 @@ async function checkSource(sourceId: string, judge: Judge, abortSignal: AbortSig
     abortSignal,
   );
   const isVerified = ({ claim, quote }: Quoted) =>
-    claim >= 0 && claim < runClaims.length && quote !== "" && text.includes(quote);
+    claim >= 0 &&
+    claim < runClaims.length &&
+    quote !== "" &&
+    !quote.includes("\n") &&
+    text.includes(quote);
   for (const quote of quoted.filter((quote) => !isVerified(quote))) {
     console.warn(`Dropped a quote of source ${sourceId}:`, quote);
   }
@@ -127,9 +131,9 @@ export async function getQuote(runId: string, evidenceId: string) {
   return quote;
 }
 
-export type Label = "Supports" | "Contradicts" | "Mixed" | "Nothing relevant";
+type Label = "Supports" | "Contradicts" | "Mixed" | "Nothing relevant";
 
-export function sourceLabel(stances: Evidence["stance"][]): Label {
+function sourceLabel(stances: Evidence["stance"][]): Label {
   const supports = stances.includes("supports");
   const contradicts = stances.includes("contradicts");
   if (supports && contradicts) return "Mixed";
@@ -206,25 +210,24 @@ export function needsUpdate<Claim extends { id: string }>(judged: JudgedClaim<Cl
 
 export type Flag<Claim extends { id: string }> = ReturnType<typeof needsUpdate<Claim>>[number];
 
-type Mention = { answerId: string; trackedModel: string; unsure: boolean };
+type CountedOutcome = { outcome: Outcome; perModel: { stated: number; unsure: number }[] };
 
-export function accuracy(judged: { outcome: Outcome; mentions: Mention[] }[]) {
-  const statements = judged.flatMap((claim) => {
-    const sure = claim.mentions.filter((mention) => !mention.unsure);
-    const byAnswer = new Map(sure.map((mention) => [mention.answerId, mention.trackedModel]));
-    return [...byAnswer.values()].map((trackedModel) => ({ trackedModel, outcome: claim.outcome }));
-  });
-  const tally = (counted: typeof statements) => ({
-    stated: counted.length,
-    confirmed: counted.filter((statement) => statement.outcome === "Confirmed").length,
-    conflicting: counted.filter((statement) => statement.outcome === "Conflicting").length,
-    inconclusive: counted.filter((statement) => statement.outcome === "Inconclusive").length,
-  });
+export function accuracy(judged: CountedOutcome[]) {
+  const tally = (sure: (claim: CountedOutcome) => number) => {
+    const count = (claims: CountedOutcome[]) => claims.reduce((sum, claim) => sum + sure(claim), 0);
+    const withOutcome = (outcome: Outcome) => judged.filter((claim) => claim.outcome === outcome);
+    return {
+      stated: count(judged),
+      confirmed: count(withOutcome("Confirmed")),
+      conflicting: count(withOutcome("Conflicting")),
+      inconclusive: count(withOutcome("Inconclusive")),
+    };
+  };
+  const sureIn = (counts: { stated: number; unsure: number }[]) =>
+    counts.reduce((sum, { stated, unsure }) => sum + stated - unsure, 0);
   return {
-    perModel: trackedModels.map((model) =>
-      tally(statements.filter((statement) => statement.trackedModel === model.id)),
-    ),
-    total: tally(statements),
+    perModel: trackedModels.map((_, index) => tally((claim) => sureIn([claim.perModel[index]]))),
+    total: tally((claim) => sureIn(claim.perModel)),
   };
 }
 

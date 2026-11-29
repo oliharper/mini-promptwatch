@@ -96,7 +96,7 @@ test("a page still failing after the queue's retries is marked as not checked, w
   });
 });
 
-test("claims get their outcome from the brand's own pages first, brand pages that disagree need an update, and accuracy counts each sure statement once per answer", async () => {
+test("claims get their outcome from the brand's own pages first, brand pages that disagree need an update, and accuracy counts the sure statements of each outcome", async () => {
   const { runId, sourceIds } = await readRun();
   const [pricing, plans, review] = sourceIds;
   await processCheckJob(
@@ -117,10 +117,9 @@ test("claims get their outcome from the brand's own pages first, brand pages tha
   const runClaims = (await db.select().from(claims)).filter((claim) => claim.runId === runId);
   const [pro, starter] = runClaims.map((claim) => ({
     ...claim,
-    mentions: [
-      { answerId: "a1", trackedModel: "openai/gpt-6.2-sol", unsure: false },
-      { answerId: "a1", trackedModel: "openai/gpt-6.2-sol", unsure: false },
-      { answerId: "a2", trackedModel: "openai/gpt-6.2-sol", unsure: true },
+    perModel: [
+      { stated: 2, unsure: 1 },
+      { stated: 0, unsure: 0 },
     ],
   }));
 

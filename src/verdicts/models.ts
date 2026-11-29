@@ -1,6 +1,7 @@
+import { anthropic, type AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { type InternalModel, judgeModel, type Mode } from "#models.ts";
+import type { InternalModel, Mode } from "#models.ts";
 import savedEvidence from "./fake-evidence.json" with { type: "json" };
 
 const quotedEvidence = z.object({
@@ -23,6 +24,11 @@ export type Judge = (
   brand: string,
   abortSignal: AbortSignal,
 ) => Promise<Quoted[]>;
+
+export const judgeModel: InternalModel = {
+  model: anthropic("claude-haiku-5-5"),
+  providerOptions: { anthropic: { effort: "high" } satisfies AnthropicLanguageModelOptions },
+};
 
 export function judgeFor(mode: Mode) {
   return mode === "fake" ? fakeJudge : judgeWith(judgeModel);

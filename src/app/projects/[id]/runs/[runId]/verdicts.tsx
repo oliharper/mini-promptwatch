@@ -102,12 +102,20 @@ function PageName({ source }: { source: Source }) {
   );
 }
 
-function Quotes({ quotes, quoteHref }: { quotes: Evidence[]; quoteHref: string }) {
+type QuotesProps = { quotes: (Evidence & { source?: Source })[]; quoteHref: string };
+
+function Quotes({ quotes, quoteHref }: QuotesProps) {
   return (
     <ul className="mt-1 grid gap-1">
       {quotes.map((quote) => (
         <li key={quote.id} className="border-l-4 border-neutral-300 pl-3">
           <span className="text-neutral-500">{stanceNames[quote.stance]}:</span> «{quote.quote}»{" "}
+          {quote.source && (
+            <span className="text-neutral-500">
+              · {quote.source.title ?? quote.source.address} ·{" "}
+              {quote.source.published ?? "no date"}{" "}
+            </span>
+          )}
           <TextLink href={`${quoteHref}/${quote.id}`}>Check</TextLink>
         </li>
       ))}
@@ -149,8 +157,7 @@ export function NeedsUpdate({ flags, brand, quoteHref }: NeedsUpdateProps) {
               {claims.map(({ claim, supporting, contradicting }) => (
                 <li key={claim.id}>
                   <p className="font-bold">{claim.text}</p>
-                  <FlagQuotes title="Supports" quotes={supporting} quoteHref={quoteHref} />
-                  <FlagQuotes title="Contradicts" quotes={contradicting} quoteHref={quoteHref} />
+                  <Quotes quotes={[...supporting, ...contradicting]} quoteHref={quoteHref} />
                 </li>
               ))}
             </ul>
@@ -158,27 +165,5 @@ export function NeedsUpdate({ flags, brand, quoteHref }: NeedsUpdateProps) {
         ))}
       </ul>
     </>
-  );
-}
-
-type FlagQuotesProps = {
-  title: string;
-  quotes: (Evidence & { source: Source })[];
-  quoteHref: string;
-};
-
-function FlagQuotes({ title, quotes, quoteHref }: FlagQuotesProps) {
-  return (
-    <ul className="mt-1 grid gap-1">
-      {quotes.map((quote) => (
-        <li key={quote.id} className="border-l-4 border-neutral-300 pl-3">
-          <span className="text-neutral-500">{title}:</span> «{quote.quote}»{" "}
-          <span className="text-neutral-500">
-            · {quote.source.title ?? quote.source.address} · {quote.source.published ?? "no date"}
-          </span>{" "}
-          <TextLink href={`${quoteHref}/${quote.id}`}>Check</TextLink>
-        </li>
-      ))}
-    </ul>
   );
 }

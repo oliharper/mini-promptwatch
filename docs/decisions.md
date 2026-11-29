@@ -256,7 +256,7 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
   The real conflict: "Perplexity only through add-ons or Enterprise", which the page contradicts. Sonnet did not think at all; Opus thought and quoted best; Haiku at high effort agreed with Opus on the contested claims. All 34 saved pages cost $0.12 at high effort and took under 2 minutes eight at a time.
 
 - **Turned down:** Opus, about 12 times the cost of Haiku high for slightly better quotes; Sonnet, which skips thinking here.
-- **Costs:** about $0.10 for the pages of a fake run and about $0.5 for a 6-prompt live run, next to about $1 for the answers. Pages about several offerings still produce arguable contradictions: on the agency pricing page, "only through add-ons or Enterprise" is contradicted by an agency plan that includes it.
+- **Costs:** about $0.10 for the pages of a fake run. Pages about several offerings still produce arguable contradictions: on the agency pricing page, "only through add-ons or Enterprise" is contradicted by an agency plan that includes it.
 
 ## The code turns quotes into verdicts
 
@@ -284,5 +284,5 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 ## Fake checks are saved real ones
 
-- **Chose:** in fake mode the check returns the quotes Claude Haiku at high effort gave for the 34 saved pages that are on Peec AI's site or name it (`src/verdicts/fake-evidence.json`), matched to the run's claims by their text. The code checks still run on them. The three pages with several offerings were checked with the final instructions; the others with the same instructions before the paragraph about offerings was added.
+- **Chose:** in fake mode the check returns the quotes Claude Haiku at high effort gave for the 34 saved pages that are on Peec AI's site or name it (`src/verdicts/fake-evidence.json`), matched to the run's claims by their text. The code checks still run on them.
 - **Costs:** fake verdicts exist only for claims worded as in the saved answers.
