@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { countClaims, getClaims } from "../../../../../claims/claims.ts";
 import { isNamed, visibility } from "../../../../../mentions/mentions.ts";
 import { getProject } from "../../../../../projects/projects.ts";
 import { trackedModels } from "../../../../../runs/models.ts";
@@ -12,6 +13,7 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
   const run = await getRun(id, runId);
   const project = await getProject(id);
   if (!run || !project) notFound();
+  const runClaims = await getClaims(runId);
   const names = [project.brandName, ...project.competitors];
   const byPrompt = Map.groupBy(run.answers, (answer) => answer.promptText);
   const waiting = run.answers.filter((answer) => answer.status === "pending").length;
@@ -23,7 +25,7 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
       <h1 className="mt-6 text-3xl font-bold">
         Run of <Time date={run.createdAt} />
       </h1>
-      {waiting > 0 && <RefreshEvery seconds={3} />}
+      {run.claimsStatus === "pending" && <RefreshEvery seconds={3} />}
 
       <h2 className="mt-8 text-xl font-bold">Visibility</h2>
       <p className="mb-4 text-neutral-500">
@@ -59,6 +61,9 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
         </tbody>
       </table>
 
+      <h2 className="mt-8 text-xl font-bold">Claims</h2>
+      <Claims run={run} runClaims={runClaims} brand={project.brandName} />
+
       {[...byPrompt].map(([prompt, promptAnswers]) => (
         <section key={prompt} className="mt-8">
           <h2 className="text-xl font-bold">{prompt}</h2>
@@ -76,6 +81,89 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
   );
 }
 
+type Run = NonNullable<Awaited<ReturnType<typeof getRun>>>;
+
+type ClaimsProps = {
+  run: Run;
+  runClaims: Awaited<ReturnType<typeof getClaims>>;
+  brand: string;
+};
+
+function Claims({ run, runClaims, brand }: ClaimsProps) {
+  if (run.claimsStatus === "pending") {
+    const checked = run.answers.filter(
+      (answer) => answer.status === "failed" || answer.claimsStatus !== "pending",
+    ).length;
+    return (
+      <p className="text-neutral-500">
+        Finding claims about {brand}… {checked} of {run.answers.length} answers checked.
+      </p>
+    );
+  }
+  if (run.claimsStatus === "failed") {
+    return <p className="text-red-700">Grouping claims failed: {run.claimsError}</p>;
+  }
+  const counted = countClaims(runClaims, run.answers);
+  if (counted.length === 0) {
+    return <p className="text-neutral-500">The answers state no facts about {brand}.</p>;
+  }
+
+  return (
+    <>
+      <p className="mb-4 text-neutral-500">
+        Facts about {brand} that the answers state, and how many answers of each model state each
+        one, out of the answers checked for claims. Open a claim to see where each answer says it.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col" className="py-2 pr-4 text-left">
+              Claim
+            </th>
+            {trackedModels.map((model) => (
+              <th key={model.id} scope="col" className="px-4 py-2 text-left">
+                {model.name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {counted.map((claim) => (
+            <tr key={claim.id} className="border-t border-neutral-300 align-top">
+              <td className="py-2 pr-4">
+                <details>
+                  <summary className="cursor-pointer">{claim.text}</summary>
+                  <ul className="mt-2 grid gap-2">
+                    {claim.mentions.map((mention) => (
+                      <li key={mention.mentionId}>
+                        <blockquote className="border-l-4 border-neutral-300 pl-3">
+                          {mention.quote}
+                        </blockquote>
+                        <p className="text-neutral-500">
+                          {modelName(mention.trackedModel)} · {mention.promptText}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </td>
+              {claim.perModel.map(({ stated, checked }, index) => (
+                <td key={trackedModels[index].id} className="px-4 py-2 whitespace-nowrap">
+                  {stated} of {checked}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+function modelName(id: string) {
+  return trackedModels.find((model) => model.id === id)?.name ?? id;
+}
+
 type AnswerProps = {
   answer: typeof answers.$inferSelect;
   brand: string;
@@ -83,8 +171,7 @@ type AnswerProps = {
 };
 
 function Answer({ answer, brand, competitors }: AnswerProps) {
-  const name =
-    trackedModels.find((model) => model.id === answer.trackedModel)?.name ?? answer.trackedModel;
+  const name = modelName(answer.trackedModel);
 
   return (
     <article aria-label={name} className="mt-4 rounded-md border border-neutral-300 p-4">
@@ -95,6 +182,9 @@ function Answer({ answer, brand, competitors }: AnswerProps) {
         <>
           <p className="text-neutral-500">Answered by {answer.answeredBy}</p>
           <Mentions text={answer.text ?? ""} brand={brand} competitors={competitors} />
+          {answer.claimsStatus === "failed" && (
+            <p className="text-red-700">Claims failed: {answer.claimsError}</p>
+          )}
           <details className="my-2">
             <summary className="cursor-pointer">Answer</summary>
             <p className="mt-2 whitespace-pre-wrap">{answer.text}</p>

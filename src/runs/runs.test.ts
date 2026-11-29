@@ -8,6 +8,7 @@ import {
   listPrompts,
   updatePrompt,
 } from "../projects/projects.ts";
+import { EXTRACT_QUEUE, GROUP_QUEUE } from "../claims/claims.ts";
 import { getSender } from "../queue.ts";
 import { fakeModel, type ModelCall } from "./models.ts";
 import {
@@ -101,6 +102,10 @@ test("a run asks every prompt to every tracked model and stores the answers", as
     });
   }
   expect(await listRuns(projectId)).toMatchObject([{ id: runId, done: 4, failed: 0, pending: 0 }]);
+  const boss = await getSender();
+  for (const { id } of done?.answers ?? []) {
+    expect(await boss.findJobs(EXTRACT_QUEUE, { data: { answerId: id } })).toHaveLength(1);
+  }
 });
 
 test("for models that cite in the text, only the cited pages are kept, each once", async () => {
@@ -196,6 +201,7 @@ test("a passing failure is retried twice, then fails the answer with the last er
     { status: "failed", error: "HTTP 503" },
     { status: "failed", error: "HTTP 503" },
   ]);
+  expect(await boss.findJobs(GROUP_QUEUE, { data: { runId } })).toHaveLength(1);
 });
 
 test("a click while a run is in progress opens that run; a later click starts a new one", async () => {

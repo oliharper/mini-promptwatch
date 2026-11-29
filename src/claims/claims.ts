@@ -1,0 +1,257 @@
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { fromDrizzle, type Job, type JobWithMetadata } from "pg-boss";
+import { db, type Transaction } from "../db/client.ts";
+import { isNamed } from "../mentions/mentions.ts";
+import { projects } from "../projects/schema.ts";
+import { getSender, isPermanent, lastError } from "../queue.ts";
+import { trackedModels } from "../runs/models.ts";
+import { answers, runs } from "../runs/schema.ts";
+import type { Extract, FoundClaim, Group } from "./models.ts";
+import { claimMentions, claims } from "./schema.ts";
+
+export const EXTRACT_QUEUE = "extract-claims";
+export const FAILED_EXTRACT_QUEUE = "extract-claims-failed";
+export const GROUP_QUEUE = "group-claims";
+export const FAILED_GROUP_QUEUE = "group-claims-failed";
+
+export type ExtractJob = { answerId: string };
+export type GroupJob = { runId: string };
+
+export async function queueExtraction(tx: Transaction, answerId: string) {
+  const boss = await getSender();
+  await boss.send(EXTRACT_QUEUE, { answerId } satisfies ExtractJob, { db: fromDrizzle(tx, sql) });
+}
+
+export async function queueGroupingIfLast(tx: Transaction, runId: string) {
+  await tx.select({ id: runs.id }).from(runs).where(eq(runs.id, runId)).for("update");
+  const [unfinished] = await tx
+    .select({ id: answers.id })
+    .from(answers)
+    .where(
+      and(
+        eq(answers.runId, runId),
+        ne(answers.status, "failed"),
+        eq(answers.claimsStatus, "pending"),
+      ),
+    )
+    .limit(1);
+  if (unfinished) return;
+
+  const boss = await getSender();
+  await boss.send(GROUP_QUEUE, { runId } satisfies GroupJob, { db: fromDrizzle(tx, sql) });
+}
+
+export async function processExtractJob(
+  job: Pick<Job<ExtractJob>, "data" | "signal">,
+  extract: Extract,
+) {
+  try {
+    await extractClaims(job.data.answerId, extract, job.signal);
+  } catch (error) {
+    if (!isPermanent(error)) throw error;
+    await finishExtraction(job.data.answerId, {
+      claimsStatus: "failed",
+      claimsError: error.message,
+    });
+  }
+}
+
+export async function processFailedExtractJob(
+  job: Pick<JobWithMetadata<ExtractJob>, "data" | "sourceOutput">,
+) {
+  await finishExtraction(job.data.answerId, {
+    claimsStatus: "failed",
+    claimsError: lastError(job),
+  });
+}
+
+async function extractClaims(answerId: string, extract: Extract, abortSignal: AbortSignal) {
+  const [answer] = await db
+    .select({
+      text: answers.text,
+      trackedModel: answers.trackedModel,
+      claimsStatus: answers.claimsStatus,
+      brand: projects.brandName,
+    })
+    .from(answers)
+    .innerJoin(runs, eq(runs.id, answers.runId))
+    .innerJoin(projects, eq(projects.id, runs.projectId))
+    .where(eq(answers.id, answerId));
+  if (answer.claimsStatus !== "pending") return;
+
+  const text = answer.text ?? "";
+  const found = isNamed(text, answer.brand)
+    ? await extract({ text, trackedModel: answer.trackedModel }, answer.brand, abortSignal)
+    : [];
+  const isVerified = (claim: FoundClaim) =>
+    isQuoted(claim.quote, text) && isNamed(claim.claim, answer.brand);
+  for (const claim of found.filter((claim) => !isVerified(claim))) {
+    console.warn(`Dropped a claim of answer ${answerId}:`, claim);
+  }
+
+  await finishExtraction(answerId, { claimsStatus: "done" }, found.filter(isVerified));
+}
+
+function isQuoted(quote: string, text: string) {
+  const normalized = normalize(quote);
+  return normalized !== "" && normalize(text).includes(normalized);
+}
+
+function normalize(text: string) {
+  return text
+    .replaceAll("*", "")
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/[–—]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function finishExtraction(
+  answerId: string,
+  result: { claimsStatus: "done" | "failed"; claimsError?: string },
+  found: FoundClaim[] = [],
+) {
+  await db.transaction(async (tx) => {
+    const [finished] = await tx
+      .update(answers)
+      .set(result)
+      .where(and(eq(answers.id, answerId), eq(answers.claimsStatus, "pending")))
+      .returning({ runId: answers.runId });
+    if (!finished) return;
+    if (found.length > 0) {
+      await tx
+        .insert(claimMentions)
+        .values(found.map(({ claim, quote }) => ({ answerId, text: claim, quote })));
+    }
+    await queueGroupingIfLast(tx, finished.runId);
+  });
+}
+
+export async function processGroupJob(job: Pick<Job<GroupJob>, "data" | "signal">, group: Group) {
+  try {
+    await groupClaims(job.data.runId, group, job.signal);
+  } catch (error) {
+    if (!isPermanent(error)) throw error;
+    await failGrouping(job.data.runId, error.message);
+  }
+}
+
+export async function processFailedGroupJob(
+  job: Pick<JobWithMetadata<GroupJob>, "data" | "sourceOutput">,
+) {
+  await failGrouping(job.data.runId, lastError(job));
+}
+
+async function failGrouping(runId: string, error: string | undefined) {
+  await db
+    .update(runs)
+    .set({ claimsStatus: "failed", claimsError: error })
+    .where(and(eq(runs.id, runId), eq(runs.claimsStatus, "pending")));
+}
+
+async function groupClaims(runId: string, group: Group, abortSignal: AbortSignal) {
+  const [run] = await db
+    .select({ claimsStatus: runs.claimsStatus, brand: projects.brandName })
+    .from(runs)
+    .innerJoin(projects, eq(projects.id, runs.projectId))
+    .where(eq(runs.id, runId));
+  if (run.claimsStatus !== "pending") return;
+
+  const mentions = await db
+    .select({ id: claimMentions.id, text: claimMentions.text })
+    .from(claimMentions)
+    .innerJoin(answers, eq(answers.id, claimMentions.answerId))
+    .where(eq(answers.runId, runId))
+    .orderBy(asc(claimMentions.id));
+  const texts = mentions.map((mention) => mention.text);
+  const groups = texts.length > 0 ? await group(texts, run.brand, abortSignal) : [];
+
+  await db.transaction(async (tx) => {
+    const [finished] = await tx
+      .update(runs)
+      .set({ claimsStatus: "done" })
+      .where(and(eq(runs.id, runId), eq(runs.claimsStatus, "pending")))
+      .returning({ id: runs.id });
+    if (!finished) return;
+    for (const indexes of everyClaimOnce(groups, mentions.length)) {
+      const members = indexes.map((index) => mentions[index]);
+      const [claim] = await tx
+        .insert(claims)
+        .values({ runId, text: members[0].text })
+        .returning({ id: claims.id });
+      await tx
+        .update(claimMentions)
+        .set({ claimId: claim.id })
+        .where(
+          inArray(
+            claimMentions.id,
+            members.map((member) => member.id),
+          ),
+        );
+    }
+  });
+}
+
+function everyClaimOnce(groups: number[][], count: number) {
+  const ownGroups = Array.from({ length: count }, (_, index) => [index]);
+  const placed = new Set<number>();
+  const result: number[][] = [];
+  for (const group of [...groups, ...ownGroups]) {
+    const members = group.filter((index) => index >= 0 && index < count && !placed.has(index));
+    for (const index of members) placed.add(index);
+    if (members.length > 0) result.push(members);
+  }
+  return result;
+}
+
+export async function getClaims(runId: string) {
+  const rows = await db
+    .select({
+      claimId: claims.id,
+      claim: claims.text,
+      mentionId: claimMentions.id,
+      answerId: claimMentions.answerId,
+      trackedModel: answers.trackedModel,
+      promptText: answers.promptText,
+      quote: claimMentions.quote,
+    })
+    .from(claims)
+    .innerJoin(claimMentions, eq(claimMentions.claimId, claims.id))
+    .innerJoin(answers, eq(answers.id, claimMentions.answerId))
+    .where(eq(claims.runId, runId))
+    .orderBy(asc(claimMentions.id));
+  return [...Map.groupBy(rows, (row) => row.claimId).values()].map((mentions) => ({
+    id: mentions[0].claimId,
+    text: mentions[0].claim,
+    mentions,
+  }));
+}
+
+type RunClaim = Awaited<ReturnType<typeof getClaims>>[number];
+type Answer = Pick<typeof answers.$inferSelect, "trackedModel" | "status" | "claimsStatus">;
+
+export function countClaims(runClaims: RunClaim[], runAnswers: Answer[]) {
+  const checkedByModel = trackedModels.map(
+    (model) =>
+      runAnswers.filter(
+        (answer) =>
+          answer.trackedModel === model.id &&
+          answer.status === "done" &&
+          answer.claimsStatus === "done",
+      ).length,
+  );
+  const counted = runClaims.map((claim) => {
+    const perModel = trackedModels.map((model, index) => ({
+      stated: new Set(
+        claim.mentions
+          .filter((mention) => mention.trackedModel === model.id)
+          .map((mention) => mention.answerId),
+      ).size,
+      checked: checkedByModel[index],
+    }));
+    const stated = perModel.reduce((sum, { stated }) => sum + stated, 0);
+    return { ...claim, perModel, stated };
+  });
+  return counted.toSorted((a, b) => b.stated - a.stated);
+}

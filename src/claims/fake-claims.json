@@ -1,0 +1,130 @@
+{
+  "openai/gpt-6.2-sol": [
+    {
+      "claim": "Peec AI costs $95 per month for its entry plan.",
+      "quote": "**$95/month** for 50 prompts checked daily on **three** engines."
+    },
+    {
+      "claim": "Peec AI's $95/month plan includes 50 prompts.",
+      "quote": "**$95/month** for 50 prompts checked daily on **three** engines."
+    },
+    {
+      "claim": "Peec AI's $95/month plan checks prompts daily.",
+      "quote": "**$95/month** for 50 prompts checked daily on **three** engines."
+    },
+    {
+      "claim": "Peec AI's $95/month plan covers three AI engines.",
+      "quote": "**$95/month** for 50 prompts checked daily on **three** engines."
+    },
+    {
+      "claim": "Peec AI tracks brand mentions.",
+      "quote": "Tracks mentions, sentiment, share of voice, and cited sources."
+    },
+    {
+      "claim": "Peec AI tracks sentiment.",
+      "quote": "Tracks mentions, sentiment, share of voice, and cited sources."
+    },
+    {
+      "claim": "Peec AI tracks share of voice.",
+      "quote": "Tracks mentions, sentiment, share of voice, and cited sources."
+    },
+    {
+      "claim": "Peec AI tracks cited sources.",
+      "quote": "Tracks mentions, sentiment, share of voice, and cited sources."
+    },
+    {
+      "claim": "Peec AI supports tracking ChatGPT.",
+      "quote": "A good fit if ChatGPT, Gemini, and Perplexity are your priorities."
+    },
+    {
+      "claim": "Peec AI supports tracking Gemini.",
+      "quote": "A good fit if ChatGPT, Gemini, and Perplexity are your priorities."
+    },
+    {
+      "claim": "Peec AI supports tracking Perplexity.",
+      "quote": "A good fit if ChatGPT, Gemini, and Perplexity are your priorities."
+    },
+    {
+      "claim": "Peec AI offers competitor benchmarking.",
+      "quote": "Peec AI if competitor benchmarking is the main goal"
+    }
+  ],
+  "google/gemini-4-hydrogen": [
+    {
+      "claim": "Peec AI tracks visibility daily.",
+      "quote": "Tracks visibility, brand position, and sentiment daily"
+    },
+    {
+      "claim": "Peec AI tracks brand position.",
+      "quote": "Tracks visibility, brand position, and sentiment daily"
+    },
+    {
+      "claim": "Peec AI tracks sentiment.",
+      "quote": "Tracks visibility, brand position, and sentiment daily"
+    },
+    {
+      "claim": "Peec AI highlights which sources AI models are citing.",
+      "quote": "highlights which sources AI models are citing"
+    },
+    {
+      "claim": "Peec AI has a native MCP server.",
+      "quote": "features a native MCP server"
+    },
+    {
+      "claim": "Peec AI's Starter plan costs $95 per month.",
+      "quote": "Starts at **$95/month** (Starter"
+    },
+    {
+      "claim": "Peec AI's Starter plan includes 50 prompts.",
+      "quote": "Starter: 50 prompts, 3 models"
+    },
+    {
+      "claim": "Peec AI's Starter plan includes 3 AI models.",
+      "quote": "Starter: 50 prompts, 3 models"
+    },
+    {
+      "claim": "Peec AI's Pro plan costs $245 per month.",
+      "quote": "**$245/month** (Pro"
+    },
+    {
+      "claim": "Peec AI's Pro plan includes 150 prompts.",
+      "quote": "Pro: 150 prompts, 3 models"
+    },
+    {
+      "claim": "Peec AI's Pro plan includes 3 AI models.",
+      "quote": "Pro: 150 prompts, 3 models"
+    },
+    {
+      "claim": "Peec AI's Advanced plan costs $495 per month.",
+      "quote": "**$495/month** (Advanced"
+    },
+    {
+      "claim": "Peec AI's Advanced plan includes 350 prompts.",
+      "quote": "Advanced: 350 prompts, 3 models"
+    },
+    {
+      "claim": "Peec AI's Advanced plan includes 3 AI models.",
+      "quote": "Advanced: 350 prompts, 3 models"
+    },
+    {
+      "claim": "Peec AI plans include unlimited team seats.",
+      "quote": "with unlimited team seats"
+    },
+    {
+      "claim": "Peec AI's standard plans are capped at 3 AI models.",
+      "quote": "Standard plans cap you at 3 AI models"
+    },
+    {
+      "claim": "Peec AI charges extra for additional AI models beyond the 3 included.",
+      "quote": "you have to pay extra for additional models"
+    },
+    {
+      "claim": "On Peec AI, Perplexity is restricted to add-ons or Enterprise tiers.",
+      "quote": "engines like Perplexity or Claude are restricted to add-ons or Enterprise tiers"
+    },
+    {
+      "claim": "On Peec AI, Claude is restricted to add-ons or Enterprise tiers.",
+      "quote": "engines like Perplexity or Claude are restricted to add-ons or Enterprise tiers"
+    }
+  ]
+}

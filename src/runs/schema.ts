@@ -2,12 +2,16 @@ import { sql } from "drizzle-orm";
 import { jsonb, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { projects, prompts } from "../projects/schema.ts";
 
+export const claimsStatus = pgEnum("claims_status", ["pending", "done", "failed"]);
+
 export const runs = pgTable("runs", {
   id: uuid().primaryKey().defaultRandom(),
   projectId: uuid()
     .notNull()
     .references(() => projects.id),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  claimsStatus: claimsStatus().notNull().default("pending"),
+  claimsError: text(),
 });
 
 export const answerStatus = pgEnum("answer_status", ["pending", "done", "failed"]);
@@ -30,4 +34,6 @@ export const answers = pgTable("answers", {
   citations: jsonb().$type<Citation[]>(),
   error: text(),
   answeredAt: timestamp({ withTimezone: true }),
+  claimsStatus: claimsStatus().notNull().default("pending"),
+  claimsError: text(),
 });

@@ -1,22 +1,15 @@
 import { generateText } from "ai";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
-import { fromDrizzle, type Job, type JobWithMetadata, type Queue } from "pg-boss";
+import { fromDrizzle, type Job, type JobWithMetadata } from "pg-boss";
+import { queueExtraction, queueGroupingIfLast } from "../claims/claims.ts";
 import { db } from "../db/client.ts";
 import { projects, prompts } from "../projects/schema.ts";
-import { getSender } from "../queue.ts";
+import { getSender, isPermanent, lastError } from "../queue.ts";
 import { type ModelCall, trackedModels } from "./models.ts";
 import { answers, type Citation, runs } from "./schema.ts";
 
 export const ANSWER_QUEUE = "answer";
 export const FAILED_ANSWER_QUEUE = "answer-failed";
-
-export const answerQueueOptions = {
-  retryLimit: 2,
-  retryDelay: 30,
-  retryBackoff: true,
-  expireInSeconds: 120,
-  deadLetter: FAILED_ANSWER_QUEUE,
-} satisfies Omit<Queue, "name">;
 
 export type AnswerJob = { answerId: string };
 
@@ -66,8 +59,7 @@ export async function processAnswerJob(
   try {
     await answerPrompt(job.data.answerId, modelFor, job.signal);
   } catch (error) {
-    const permanent = error instanceof Error && "isRetryable" in error && !error.isRetryable;
-    if (!permanent) throw error;
+    if (!isPermanent(error)) throw error;
     await failAnswer(job.data.answerId, error.message);
   }
 }
@@ -75,15 +67,18 @@ export async function processAnswerJob(
 export async function processFailedAnswerJob(
   job: Pick<JobWithMetadata<AnswerJob>, "data" | "sourceOutput">,
 ) {
-  const lastError = job.sourceOutput as { message?: string } | null;
-  await failAnswer(job.data.answerId, lastError?.message);
+  await failAnswer(job.data.answerId, lastError(job));
 }
 
 async function failAnswer(answerId: string, error: string | undefined) {
-  await db
-    .update(answers)
-    .set({ status: "failed", error })
-    .where(and(eq(answers.id, answerId), eq(answers.status, "pending")));
+  await db.transaction(async (tx) => {
+    const [failed] = await tx
+      .update(answers)
+      .set({ status: "failed", error })
+      .where(and(eq(answers.id, answerId), eq(answers.status, "pending")))
+      .returning({ runId: answers.runId });
+    if (failed) await queueGroupingIfLast(tx, failed.runId);
+  });
 }
 
 async function answerPrompt(
@@ -111,16 +106,21 @@ async function answerPrompt(
     source.sourceType === "url" ? [{ url: source.url, title: source.title }] : [],
   );
 
-  await db
-    .update(answers)
-    .set({
-      status: "done",
-      answeredBy: result.response.modelId,
-      text: result.text,
-      citations: await resolveAndDedupe(pages),
-      answeredAt: new Date(),
-    })
-    .where(eq(answers.id, answerId));
+  const citations = await resolveAndDedupe(pages);
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(answers)
+      .set({
+        status: "done",
+        answeredBy: result.response.modelId,
+        text: result.text,
+        citations,
+        answeredAt: new Date(),
+      })
+      .where(eq(answers.id, answerId));
+    await queueExtraction(tx, answerId);
+  });
 }
 
 async function resolveAndDedupe(pages: Citation[]) {

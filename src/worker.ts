@@ -1,5 +1,18 @@
 import type { JobWithMetadata } from "pg-boss";
 import { z } from "zod";
+import {
+  EXTRACT_QUEUE,
+  type ExtractJob,
+  FAILED_EXTRACT_QUEUE,
+  FAILED_GROUP_QUEUE,
+  GROUP_QUEUE,
+  type GroupJob,
+  processExtractJob,
+  processFailedExtractJob,
+  processFailedGroupJob,
+  processGroupJob,
+} from "./claims/claims.ts";
+import { claimSteps } from "./claims/models.ts";
 import { newBoss } from "./queue.ts";
 import { MODES, modelFor } from "./runs/models.ts";
 import {
@@ -11,6 +24,7 @@ import {
 } from "./runs/runs.ts";
 
 const mode = z.enum(MODES).default("fake").parse(process.env.MODELS);
+const { extract, group } = claimSteps(mode);
 
 const boss = newBoss({ migrate: false });
 boss.on("error", console.error);
@@ -23,6 +37,20 @@ await boss.work(
   FAILED_ANSWER_QUEUE,
   { includeMetadata: true },
   ([job]: JobWithMetadata<AnswerJob>[]) => processFailedAnswerJob(job),
+);
+await boss.work<ExtractJob>(EXTRACT_QUEUE, { localConcurrency: 4 }, ([job]) =>
+  processExtractJob(job, extract),
+);
+await boss.work(
+  FAILED_EXTRACT_QUEUE,
+  { includeMetadata: true },
+  ([job]: JobWithMetadata<ExtractJob>[]) => processFailedExtractJob(job),
+);
+await boss.work<GroupJob>(GROUP_QUEUE, ([job]) => processGroupJob(job, group));
+await boss.work(
+  FAILED_GROUP_QUEUE,
+  { includeMetadata: true },
+  ([job]: JobWithMetadata<GroupJob>[]) => processFailedGroupJob(job),
 );
 console.log(`Worker is answering prompts with ${mode} models`);
 
