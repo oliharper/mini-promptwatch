@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { costOf } from "#models.ts";
+import { costOf } from "./costs.ts";
 
 const tokens = (inputTokens: number, outputTokens: number) => ({ inputTokens, outputTokens });
 

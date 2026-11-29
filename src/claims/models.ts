@@ -1,6 +1,7 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { type Cost, costOf, FREE, type InternalModel, internalModel, type Mode } from "#models.ts";
+import { type Cost, costOf, FREE } from "#costs/costs.ts";
+import { type InternalModel, internalModel, type Mode } from "#models.ts";
 import savedClaims from "./fake-claims.json" with { type: "json" };
 
 const foundClaims = z.object({

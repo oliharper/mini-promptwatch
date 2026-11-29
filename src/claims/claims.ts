@@ -1,8 +1,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
-import { recordCost } from "#costs/costs.ts";
 import { db, type Transaction } from "#db/client.ts";
-import type { Cost } from "#models.ts";
+import { type Cost, recordCost } from "#costs/costs.ts";
 import { isNamed } from "#mentions/mentions.ts";
 import { queuePicking } from "#sources/sources.ts";
 import { projects } from "#projects/schema.ts";
@@ -26,7 +25,7 @@ export async function queueExtraction(tx: Transaction, answerId: string) {
 }
 
 export async function queueGroupingIfLast(tx: Transaction, runId: string) {
-  await tx.select({ id: runs.id }).from(runs).where(eq(runs.id, runId)).for("update");
+  await tx.select({ id: runs.id }).from(runs).where(eq(runs.id, runId)).for("no key update");
   const [unfinished] = await tx
     .select({ id: answers.id })
     .from(answers)
@@ -127,7 +126,6 @@ async function finishExtraction(
         );
     }
     await queueGroupingIfLast(tx, finished.runId);
-    // After the run row is locked: the cost row's foreign key takes a share lock on the run, and two answers holding one each would deadlock waiting for the row lock.
     if (cost) await recordCost(tx, finished.runId, "extraction", cost);
   });
 }

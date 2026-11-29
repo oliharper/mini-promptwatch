@@ -1,5 +1,5 @@
 {
-  "id": "acff479e-7b1f-4711-bd6f-8b04e26bbf89",
+  "id": "85b2d659-6ea6-4e65-881d-c69870299a17",
   "prevId": "d12837d9-8aa5-4ce1-a761-73d88f1ec66a",
   "version": "7",
   "dialect": "postgresql",
@@ -146,7 +146,7 @@
         },
         "step": {
           "name": "step",
-          "type": "step",
+          "type": "model_call_step",
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
@@ -674,8 +674,8 @@
     }
   },
   "enums": {
-    "public.step": {
-      "name": "step",
+    "public.model_call_step": {
+      "name": "model_call_step",
       "schema": "public",
       "values": [
         "answer",

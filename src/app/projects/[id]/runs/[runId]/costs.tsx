@@ -15,7 +15,7 @@ export function CostTable({ costs }: { costs: RunCost[] }) {
   const total = costs.reduce((sum, { usd }) => sum + usd, 0);
 
   return (
-    <table>
+    <table aria-label="Cost">
       <thead>
         <tr>
           {["Step", "Model", "Calls", "Cost"].map((title) => (

@@ -1,8 +1,8 @@
-CREATE TYPE "public"."step" AS ENUM('answer', 'extraction', 'grouping', 'picking', 'check');--> statement-breakpoint
+CREATE TYPE "public"."model_call_step" AS ENUM('answer', 'extraction', 'grouping', 'picking', 'check');--> statement-breakpoint
 CREATE TABLE "model_calls" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"run_id" uuid NOT NULL,
-	"step" "step" NOT NULL,
+	"step" "model_call_step" NOT NULL,
 	"model" text NOT NULL,
 	"usd" numeric(12, 8) NOT NULL
 );

@@ -1,6 +1,7 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { type Cost, costOf, FREE, type InternalModel, internalModel, type Mode } from "#models.ts";
+import { type Cost, costOf, FREE } from "#costs/costs.ts";
+import { type InternalModel, internalModel, type Mode } from "#models.ts";
 import savedPages from "./fake-sources.json" with { type: "json" };
 import { type PageResult, pageResult, readPage } from "./reading.ts";
 import { findCandidates } from "./site.ts";

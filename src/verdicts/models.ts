@@ -1,7 +1,8 @@
 import { anthropic, type AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { type Cost, costOf, FREE, type InternalModel, type Mode } from "#models.ts";
+import { type Cost, costOf, FREE } from "#costs/costs.ts";
+import { type InternalModel, type Mode } from "#models.ts";
 import savedEvidence from "./fake-evidence.json" with { type: "json" };
 
 const quotedEvidence = z.object({

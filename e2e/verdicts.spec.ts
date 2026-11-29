@@ -28,10 +28,13 @@ test("a run checks its claims against the pages, with an outcome per claim, quot
     /^\d+$/,
   ]);
 
-  await expect(page.getByRole("row", { name: /^Answers/ }).getByRole("cell")).toHaveText([
-    "fake",
-    "2",
-    "$0.0000",
+  await expect(page.getByRole("table", { name: "Cost" }).getByRole("rowheader")).toHaveText([
+    "Answers",
+    "Reading claims",
+    "Grouping claims",
+    "Picking pages",
+    "Checking pages",
+    "Total",
   ]);
   await expect(page.getByRole("row", { name: /^Total/ })).toContainText("$0.0000");
 
