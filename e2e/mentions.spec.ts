@@ -14,9 +14,21 @@ test("a run shows how often each model names the brand and its competitors, and 
   await page.getByRole("button", { name: "Run prompts" }).click();
 
   const visibility = (name: string) =>
-    page.getByRole("table", { name: "Visibility" }).getByRole("row", { name }).getByRole("cell");
+    page
+      .getByRole("table", { name: "Visibility", exact: true })
+      .getByRole("row", { name })
+      .getByRole("cell");
   await expect(visibility("Surfer SEO")).toHaveText(["0% · 0 of 1", "0% · 0 of 1"]);
   await expect(visibility("Otterly.AI")).toHaveText(["100% · 1 of 1", "100% · 1 of 1"]);
+  const byPrompt = page
+    .getByRole("table", { name: "Visibility by prompt" })
+    .getByRole("row", { name: /How do I track my brand in ChatGPT\?/ })
+    .getByRole("cell");
+  await expect(byPrompt).toHaveText([
+    "How do I track my brand in ChatGPT?",
+    "Not namedOtterly.AI, Peec AI",
+    "Not namedOtterly.AI, Peec AI",
+  ]);
   const runPage = page.url();
 
   await page

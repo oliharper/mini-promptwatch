@@ -1,8 +1,23 @@
 import { getCosts } from "#costs/costs.ts";
-import { type BrandVisibility, visibility } from "#mentions/mentions.ts";
+import {
+  type BrandVisibility,
+  type PromptVisibility,
+  visibility,
+  visibilityByPrompt,
+} from "#mentions/mentions.ts";
 import { trackedModels } from "#runs/models.ts";
 import { accuracy, type Accuracy, needsUpdate } from "#verdicts/verdicts.ts";
-import { ButtonLink, ModelChip, Panel, Stat, Stats, TextLink } from "#app/components.tsx";
+import {
+  ButtonLink,
+  Cell,
+  ModelChip,
+  NamedBadge,
+  Panel,
+  Stat,
+  Stats,
+  Table,
+  TextLink,
+} from "#app/components.tsx";
 import { dollars, totalCost } from "./costs.tsx";
 import { loadRun, type LoadedRun } from "./load-run.ts";
 import { RunFrame } from "./run-frame.tsx";
@@ -82,6 +97,15 @@ export default async function RunOverviewPage({
             <AccuracyByModel accuracy={runAccuracy} />
           </Panel>
         </div>
+      </div>
+
+      <div className="mt-4">
+        <Panel
+          title="Visibility by prompt"
+          note={`Whether each answer names ${project.brandName}, and the competitors it names`}
+        >
+          <PromptTable prompts={visibilityByPrompt(run.answers, project)} />
+        </Panel>
       </div>
 
       <div className="mt-4">
@@ -204,4 +228,27 @@ function FixFirst({ loaded, claims }: { loaded: LoadedRun; claims: LoadedRun["ju
     return <p className="text-neutral-500">No claim conflicts with the pages.</p>;
   }
   return <ClaimTable label="Fix first" claims={claims.slice(0, FIX_FIRST)} loaded={loaded} />;
+}
+
+function PromptTable({ prompts }: { prompts: PromptVisibility[] }) {
+  return (
+    <Table
+      label="Visibility by prompt"
+      columns={["Prompt", ...trackedModels.map((model) => model.name)]}
+    >
+      {prompts.map(({ prompt, perModel }) => (
+        <tr key={prompt}>
+          <Cell wide>{prompt}</Cell>
+          {perModel.map(({ model, status, named, competitors }) => (
+            <Cell key={model.id}>
+              <NamedBadge status={status} named={named} />
+              {competitors.length > 0 && (
+                <p className="mt-2 text-xs text-neutral-500">{competitors.join(", ")}</p>
+              )}
+            </Cell>
+          ))}
+        </tr>
+      ))}
+    </Table>
+  );
 }
