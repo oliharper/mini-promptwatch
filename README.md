@@ -8,7 +8,7 @@ Tracks how AI models talk about a brand and fact-checks what they say against th
 
 Live run on 30 Nov 2026: 6 prompts (2 general, 4 about Promptwatch) asked to GPT-6.2 Sol and Gemini 4 Hydrogen; competitors Peec AI, Profound and Otterly.AI.
 
-- **Promptwatch's own pages disagree.** In 5 of the 6 Conflicting claims one Promptwatch page is for and another against. The docs: "There is no cap on how many models a monitor or project can track". The AI agent instructions: "4 of your choice". 5 pages need an update.
+- **Promptwatch's own pages say different things.** In 5 of the 6 Conflicting claims the check found one Promptwatch page for the claim and another against it. The docs: "There is no cap on how many models a monitor or project can track". The AI agent instructions: "4 of your choice". Needs update shows both quotes for 5 pages without deciding which is right; they may describe different offers.
 - **Missing from general questions:** 0 of 4 answers name Promptwatch; Peec AI, Profound and Otterly.AI 4 of 4 (Visibility by prompt, below).
 - **Accuracy 94%:** 269 of 286 statements confirmed. Of 204 claims, 187 Confirmed, 11 Inconclusive, 6 Conflicting.
 - **$1.01** for the run, 56 model calls.
