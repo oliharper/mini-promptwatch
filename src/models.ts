@@ -1,5 +1,5 @@
 import { anthropic, type AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
-import type { generateText } from "ai";
+import { type generateText, simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 
 export const MODES = ["fake", "claude", "live"] as const;
@@ -21,6 +21,11 @@ export function fakeModel({ text, sources = [], citations = [] }: FakeAnswer) {
     id: url,
     url,
   });
+  const finishReason = { unified: "stop" as const, raw: undefined };
+  const usage = {
+    inputTokens: { total: 0, noCache: 0, cacheRead: undefined, cacheWrite: undefined },
+    outputTokens: { total: 0, text: 0, reasoning: undefined },
+  };
   return new MockLanguageModelV4({
     modelId: "fake",
     doGenerate: {
@@ -28,12 +33,19 @@ export function fakeModel({ text, sources = [], citations = [] }: FakeAnswer) {
         { type: "text", text, citations: citations.map((url) => ({ source: source(url) })) },
         ...sources.map(source),
       ],
-      finishReason: { unified: "stop", raw: undefined },
-      usage: {
-        inputTokens: { total: 0, noCache: 0, cacheRead: undefined, cacheWrite: undefined },
-        outputTokens: { total: 0, text: 0, reasoning: undefined },
-      },
+      finishReason,
+      usage,
       warnings: [],
     },
+    doStream: async () => ({
+      stream: simulateReadableStream({
+        chunks: [
+          { type: "text-start", id: "text" },
+          { type: "text-delta", id: "text", delta: text },
+          { type: "text-end", id: "text" },
+          { type: "finish", finishReason, usage },
+        ],
+      }),
+    }),
   });
 }

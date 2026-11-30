@@ -1,5 +1,5 @@
 import { anthropic, type AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
-import { generateText, Output } from "ai";
+import { Output, streamText } from "ai";
 import { z } from "zod";
 import { type Cost, costOf, FREE } from "#costs/costs.ts";
 import { type InternalModel, type Mode } from "#models.ts";
@@ -38,7 +38,7 @@ export function judgeFor(mode: Mode) {
 
 export function judgeWith(settings: InternalModel): Judge {
   return async (claims, page, brand, abortSignal) => {
-    const result = await generateText({
+    const result = streamText({
       ...settings,
       system: judgingInstructions(brand),
       prompt: [
@@ -54,7 +54,14 @@ export function judgeWith(settings: InternalModel): Judge {
       maxRetries: 0,
       abortSignal,
     });
-    return { claims: result.output.claims, cost: costOf(result) };
+    for await (const part of result.fullStream) if (part.type === "error") throw part.error;
+    const [output, response, usage, providerMetadata] = await Promise.all([
+      result.output,
+      result.response,
+      result.usage,
+      result.providerMetadata,
+    ]);
+    return { claims: output.claims, cost: costOf({ response, usage, providerMetadata }) };
   };
 }
 
