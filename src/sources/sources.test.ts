@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { z } from "zod";
-import { claimMentions, claims } from "#claims/schema.ts";
+import { claims, statements } from "#claims/schema.ts";
 import { db } from "#db/client.ts";
 import { createProject } from "#projects/projects.ts";
 import { FREE } from "#costs/costs.ts";
@@ -82,7 +82,7 @@ async function runWithClaim(citations: string[]) {
     .insert(claims)
     .values({ runId: run.id, text: "Acme's Pro plan costs $25 per month." })
     .returning({ id: claims.id });
-  await db.insert(claimMentions).values({
+  await db.insert(statements).values({
     answerId: answer.id,
     claimId: claim.id,
     text: "Acme's Pro plan costs $25 per month.",

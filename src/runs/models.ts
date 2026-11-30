@@ -10,6 +10,8 @@ export const trackedModels = [
   { id: "google/gemini-4-hydrogen", name: "Gemini 4 Hydrogen" },
 ];
 
+export type TrackedModel = (typeof trackedModels)[number];
+
 export function modelName(id: string) {
   return trackedModels.find((model) => model.id === id)?.name ?? id;
 }

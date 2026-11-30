@@ -3,10 +3,12 @@ import { claims } from "#claims/schema.ts";
 import { db } from "#db/client.ts";
 import { createProject } from "#projects/projects.ts";
 import { fakeModel } from "#models.ts";
+import { trackedModels } from "#runs/models.ts";
 import { runs } from "#runs/schema.ts";
 import type { Read } from "#sources/models.ts";
 import { sources } from "#sources/schema.ts";
 import { getSources, processReadJob } from "#sources/sources.ts";
+import { processCheckJob, processFailedCheckJob } from "./check.ts";
 import { judgeWith } from "./models.ts";
 import {
   accuracy,
@@ -15,11 +17,11 @@ import {
   needsUpdate,
   otherSitesDisagree,
   outcome,
-  processCheckJob,
-  processFailedCheckJob,
 } from "./verdicts.ts";
 
 const signal = new AbortController().signal;
+
+const [gpt, gemini] = trackedModels;
 
 const pages: Record<string, string> = {
   "https://acme.example/pricing": "Pricing\nPro | $25/month\nStarter | $10/month",
@@ -131,7 +133,10 @@ test("claims get their outcome from the brand's own pages first, brand pages tha
   const runClaims = (await db.select().from(claims)).filter((claim) => claim.runId === runId);
   const [pro, starter] = runClaims.map((claim) => ({
     ...claim,
-    perModel: [{ stated: 2 }, { stated: 0 }],
+    perModel: [
+      { model: gpt, stated: 2 },
+      { model: gemini, stated: 0 },
+    ],
   }));
 
   const judged = judgeClaims([pro, starter], await getSources(runId), await getEvidence(runId));

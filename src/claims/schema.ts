@@ -12,7 +12,7 @@ export const claims = pgTable("claims", {
   text: text().notNull(),
 });
 
-export const claimMentions = pgTable("claim_mentions", {
+export const statements = pgTable("statements", {
   id: uuid()
     .primaryKey()
     .default(sql`uuidv7()`),

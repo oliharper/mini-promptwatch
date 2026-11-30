@@ -55,7 +55,7 @@ export function ClaimTable({ label, claims, loaded }: ClaimTableProps) {
             <details>
               <summary className="cursor-pointer">{claim.text}</summary>
               <div className="mt-2">
-                <Mentions claim={claim} />
+                <Statements claim={claim} />
               </div>
             </details>
             {claim.otherSitesDisagree && (
@@ -71,8 +71,8 @@ export function ClaimTable({ label, claims, loaded }: ClaimTableProps) {
               <OutcomeBadge outcome={claim.outcome} />
             )}
           </Cell>
-          {claim.perModel.map(({ stated, checked }, index) => (
-            <Cell key={trackedModels[index].id}>
+          {claim.perModel.map(({ model, stated, checked }) => (
+            <Cell key={model.id}>
               <span className={stated === 0 ? "text-neutral-400" : ""}>
                 {stated} of {checked}
               </span>
@@ -87,15 +87,15 @@ export function ClaimTable({ label, claims, loaded }: ClaimTableProps) {
   );
 }
 
-export function Mentions({ claim }: { claim: JudgedClaim<CountedClaim> }) {
+export function Statements({ claim }: { claim: JudgedClaim<CountedClaim> }) {
   return (
     <ul className="grid gap-2">
-      {claim.mentions.map((mention) => (
-        <li key={mention.mentionId} className="flex items-start gap-2">
-          <ModelChip model={mention.trackedModel} />
+      {claim.statements.map((statement) => (
+        <li key={statement.statementId} className="flex items-start gap-2">
+          <ModelChip model={statement.trackedModel} />
           <span>
-            <q className="text-neutral-700 italic">{mention.quote}</q>
-            <span className="block text-xs text-neutral-500">{mention.promptText}</span>
+            <q className="text-neutral-700 italic">{statement.quote}</q>
+            <span className="block text-xs text-neutral-500">{statement.promptText}</span>
           </span>
         </li>
       ))}
