@@ -4,7 +4,7 @@ Tracks how AI models talk about a brand and fact-checks what they say against th
 
 ## Results on Promptwatch
 
-**Video walkthrough:** [watch](VIDEO_URL)
+**Video walkthrough:** [watch](https://youtu.be/LR6Dp0U4efw)
 
 Live run on 30 Nov 2026: 6 prompts (2 general, 4 about Promptwatch) asked to GPT-6.2 Sol and Gemini 4 Hydrogen; competitors Peec AI, Profound and Otterly.AI.
 
