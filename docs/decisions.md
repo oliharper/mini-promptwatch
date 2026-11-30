@@ -238,7 +238,7 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 ## Each page is checked in one call for all the run's claims
 
 - **Chose:** once a page is read, the same transaction queues one job that checks it against all of the run's claims, eight pages at a time, with the retries and dead letter queue of reading. A page on another site that never names the brand is not checked and costs nothing; every page on the brand's site is checked. The model quotes the page and gives each quote a stance; the code keeps a quote only if the page's text contains it exactly, and drops quotes for claims that do not exist.
-- **Turned down:** one call per claim and page: 24 claims and 34 pages are 816 calls instead of 34, each repeating the page. One job for the whole run after the last page: a retry would check every page again. Quote matching that ignores quotes, dashes and markdown: 7 of 478 quotes were lost, all on one markdown page that bolds its words with `**`.
+- **Turned down:** one call per claim and page: 24 claims and 34 pages are 816 calls instead of 34, each repeating the page. One job for the whole run after the last page: a retry would check every page again. Quote matching that ignores quotes, dashes and markdown: 7 of 478 quotes were lost, all on one page written in markdown that bolds its words with `**`, and the eval lost up to 11 quotes and three verdicts there. Reading a page now drops `**`, so its text is what a person sees and the exact match finds those quotes.
 - **Costs:** a long page (the changelog, about 15,000 tokens) is read once with every claim, so a claim may be missed among many.
 - **Revisit when:** the exact match loses more than 1 quote in 20; then match after normalizing quotes, dashes and `*`.
 

@@ -19,6 +19,7 @@ const pricingPage = `<!doctype html><html><head><title>Acme pricing</title>
 <main><h1>Pricing</h1>
 <div><div><p>Starter</p><div><span>$</span><number-flow><template shadowrootmode="open"><span>10</span></template><span>10</span></number-flow><span>/month</span></div></div>
 <div><p>Pro <span class="sr-only">most popular</span></p><div><span>$</span><span>25</span><span>/month</span></div></div></div>
+<p>Markdown pages: **every plan** has a trial.</p>
 <table><tr><th>Feature</th><th>Starter</th><th>Pro</th></tr><tr><td>Seats</td><td>1</td><td>5</td></tr></table>
 </main></body></html>`;
 
@@ -101,7 +102,7 @@ test("candidates are the brand site's own addresses from its homepage and the si
   ]);
 });
 
-test("a page is read as its description and main content, one line per block in page order, a table row per line, hidden text kept and nothing repeated", async () => {
+test("a page is read as its description and main content, one line per block in page order, a table row per line, hidden text kept, nothing repeated and markdown bold as plain text", async () => {
   const page = await readPage(`${site}/pricing`, signal);
 
   expect(page).toMatchObject({ status: "read", title: "Acme pricing" });
@@ -113,6 +114,7 @@ test("a page is read as its description and main content, one line per block in 
       "$25/month",
       "Feature | Starter | Pro",
       "Seats | 1 | 5",
+      "Markdown pages: every plan has a trial.",
     ]),
   );
   expect(text).not.toContain("1010");
