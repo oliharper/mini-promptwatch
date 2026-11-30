@@ -1,33 +1,42 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { listProjects } from "#projects/projects.ts";
-import { TextLink } from "./components.tsx";
+import { ButtonLink, Cell, PageHeader, Table, TextLink } from "./components.tsx";
+import { Frame } from "./frame.tsx";
 
 export default function Home() {
   return (
-    <main>
-      <h1 className="mb-4 text-3xl font-bold">Mini Promptwatch</h1>
-      <TextLink href="/projects/new">New project</TextLink>
-      <Suspense fallback={<p>Loading…</p>}>
-        <ProjectList />
-      </Suspense>
-    </main>
+    <Frame section="projects" crumbs={[{ label: "Projects" }]}>
+      <PageHeader
+        title="Projects"
+        description="Brands whose visibility and facts in AI answers are tracked"
+        actions={<ButtonLink href="/projects/new">New project</ButtonLink>}
+      />
+      <div className="mt-6">
+        <Suspense fallback={<p>Loading…</p>}>
+          <ProjectList />
+        </Suspense>
+      </div>
+    </Frame>
   );
 }
 
 async function ProjectList() {
   await connection();
   const projects = await listProjects();
-  if (projects.length === 0) return <p>No projects yet.</p>;
+  if (projects.length === 0) return <p className="text-neutral-500">No projects yet.</p>;
 
   return (
-    <ul className="my-4 grid gap-1">
+    <Table label="Projects" columns={["Brand", "Website", "Competitors"]}>
       {projects.map((project) => (
-        <li key={project.id}>
-          <TextLink href={`/projects/${project.id}`}>{project.brandName}</TextLink>{" "}
-          <span className="text-neutral-500">{project.websiteUrl}</span>
-        </li>
+        <tr key={project.id}>
+          <Cell>
+            <TextLink href={`/projects/${project.id}`}>{project.brandName}</TextLink>
+          </Cell>
+          <Cell>{project.websiteUrl}</Cell>
+          <Cell wide>{project.competitors.join(", ")}</Cell>
+        </tr>
       ))}
-    </ul>
+    </Table>
   );
 }

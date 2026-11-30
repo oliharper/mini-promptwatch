@@ -11,21 +11,22 @@ test("a run lists the facts the answers state about the brand, with counts per m
   await page.getByRole("button", { name: "Add" }).click();
   await expect(page.getByLabel("Question", { exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Run prompts" }).click();
+  await page
+    .getByRole("navigation", { name: "Run" })
+    .getByRole("link", { name: /^Claims/ })
+    .click();
 
-  await page.getByText(/^Confirmed: /).click({ timeout: 20_000 });
-  await page.getByText(/^Inconclusive: /).click();
   const claim = (text: string) => page.getByRole("row").filter({ hasText: text });
-  await expect(claim("Peec AI tracks sentiment.").getByRole("cell")).toHaveText([
-    /^Peec AI tracks sentiment\./,
-    "1 of 1",
-    "0 of 1",
-  ]);
+  const sentiment = claim("Peec AI tracks sentiment.").getByRole("cell");
+  await expect(sentiment.nth(2)).toHaveText("1 of 1", { timeout: 20_000 });
+  await expect(sentiment.nth(3)).toHaveText("0 of 1");
   const proPrice = claim("Peec AI's Pro plan costs $245 per month.");
-  await expect(proPrice.getByRole("cell")).toHaveText([/^Peec AI's Pro plan/, "0 of 1", "1 of 1"]);
+  await expect(proPrice.getByRole("cell").nth(2)).toHaveText("0 of 1");
+  await expect(proPrice.getByRole("cell").nth(3)).toHaveText("1 of 1");
 
   await proPrice.getByText("Peec AI's Pro plan costs $245 per month.").click();
-  await expect(proPrice.getByRole("blockquote")).toHaveText(
-    "**$245/month** (Pro: 150 prompts, 3 models)",
-  );
-  await expect(proPrice.getByText("Gemini 4 Hydrogen · What are the best tools")).toBeVisible();
+  const mention = proPrice.getByRole("listitem");
+  await expect(mention).toContainText("Gemini 4 Hydrogen");
+  await expect(mention).toContainText("**$245/month** (Pro: 150 prompts, 3 models)");
+  await expect(mention).toContainText("What are the best tools");
 });

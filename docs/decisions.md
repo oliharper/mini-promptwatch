@@ -305,3 +305,9 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 - **Turned down:** running it in CI (it calls a paid model and its answers vary); a labelled set for claim extraction, which needs the full list of claims expected from each answer.
 - **Costs:** about $0.04 a run on Anthropic credits. Six pages and one brand say little about other brands; the labels are one person's reading.
 - **Revisit when:** a prompt or the judge model changes; add the pages behind a wrong verdict found in a demo.
+
+## A run is read in tabs, laid out like Promptwatch
+
+- **Chose:** a side menu (projects, then the project's Prompts, Runs and Settings) and, for a run, four tabs: Overview (summary figures, brands by visibility, accuracy by model, the claims to fix first), Claims (filtered by outcome), Answers (one row each, opened in place) and Sources (pages read, and the cost). Each claim has its own page with the verdict and the quotes that decide it, the brand's own pages first. The layout follows Promptwatch's own screens, so a brand manager who knows them reads it at once. The few shared pieces (button, panel, table, figure, badge, tabs) are small components in `src/app/components.tsx`.
+- **Turned down:** one long page with every section (it no longer fit: a real run has about a hundred claims); a component library such as shadcn/ui (a dozen components here do not need a generator, its own styles and Radix).
+- **Costs:** each tab loads the whole run again and computes the verdicts, a few dozen milliseconds on a real run.

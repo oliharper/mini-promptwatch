@@ -1,12 +1,19 @@
-import { TextLink } from "#app/components.tsx";
+import { PageHeader, Panel } from "#app/components.tsx";
+import { Frame } from "#app/frame.tsx";
 import { ProjectForm } from "./project-form.tsx";
 
 export default function NewProjectPage() {
   return (
-    <main>
-      <TextLink href="/">All projects</TextLink>
-      <h1 className="mt-6 mb-4 text-3xl font-bold">New project</h1>
-      <ProjectForm />
-    </main>
+    <Frame section="new" crumbs={[{ label: "Projects", href: "/" }, { label: "New project" }]}>
+      <PageHeader
+        title="New project"
+        description="The brand to track, its website and the competitors to compare it with"
+      />
+      <div className="mt-6 max-w-xl">
+        <Panel title="Brand">
+          <ProjectForm />
+        </Panel>
+      </div>
+    </Frame>
   );
 }
