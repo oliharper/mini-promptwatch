@@ -30,7 +30,7 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 ## Dead letter queue for answers
 
 - **Chose:** a job the queue gives up on, because its retries ran out or the worker died during the last one, moves to `answer-failed`, whose handler marks the answer failed. The worker restarts by itself after a crash.
-- **Costs:** a second queue; an answer whose worker died fails only after the two-minute limit and the queue's next check.
+- **Costs:** a second queue; an answer whose worker died fails only after the ten-minute limit and the queue's next check.
 
 ## Answers keep the prompt they sent
 
@@ -254,6 +254,12 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 - **Chose:** the model returns every claim number it was given, each with its quotes, and an empty list for a claim the page does not speak to. If a number is missing, the check throws and the queue checks the page again, up to twice; then the page shows as not checked, with the claims left out. About 1 call in 40 had returned quotes for one claim only, in an answer that was valid otherwise, and the code could not tell that from a page that says little.
 - **Turned down:** fewer claims per call (more calls, each repeating the page); accepting such answers and listing them as a known limit.
 - **Costs:** about 10 more output tokens per claim, around $0.0002 a page and $0.02 for the pages of a live run; a page whose check keeps leaving out claims is not checked at all.
+
+## A page check streams and may take ten minutes
+
+- **Chose:** the check streams the model's answer, and a job of any queue may run for ten minutes before the queue retries it. In the first live run (204 claims, 34 pages) a check took 85 to 118 seconds: two long pages ran past the old two-minute limit, and on three the connection closed while the model was still thinking, each time through both retries. Anthropic advises streaming for long requests, so the connection is never idle. Migrating applies the queue settings to queues that already exist, not only to new ones.
+- **Turned down:** fewer claims per call (more calls, each repeating the page); medium effort (the eval was measured at high); the Message Batches API, which is half the price and is collected later by id, but finishes on its own schedule, often within an hour: it fits scheduled checks, not a run someone is waiting for.
+- **Costs:** a call whose connection drops cannot be picked up again, so the queue checks the whole page again; a job that hangs is retried only after ten minutes.
 
 ## Pages are checked by Claude Haiku 5.5 at high effort
 

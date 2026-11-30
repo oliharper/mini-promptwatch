@@ -15,6 +15,7 @@ test("a run checks its claims against the pages, with an outcome per claim, quot
 
   const summary = page.getByRole("region", { name: "Summary" });
   await expect(summary).toContainText(/\d+ of \d+ statements confirmed/);
+  await expect(page.getByText(/1 of \d+ pages could not be read or checked/)).toBeVisible();
   await expect(page.getByRole("listitem", { name: "GPT-6.2 Sol" })).toContainText(
     /\d+ confirmed · \d+ inconclusive · \d+ conflicting, of \d+ statements/,
   );

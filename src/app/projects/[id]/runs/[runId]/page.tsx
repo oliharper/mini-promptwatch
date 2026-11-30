@@ -2,7 +2,7 @@ import { getCosts } from "#costs/costs.ts";
 import { type BrandVisibility, visibility } from "#mentions/mentions.ts";
 import { trackedModels } from "#runs/models.ts";
 import { accuracy, type Accuracy, needsUpdate } from "#verdicts/verdicts.ts";
-import { ButtonLink, ModelChip, Panel, Stat, Stats } from "#app/components.tsx";
+import { ButtonLink, ModelChip, Panel, Stat, Stats, TextLink } from "#app/components.tsx";
 import { dollars, totalCost } from "./costs.tsx";
 import { loadRun, type LoadedRun } from "./load-run.ts";
 import { RunFrame } from "./run-frame.tsx";
@@ -29,6 +29,9 @@ export default async function RunOverviewPage({
   const calls = costs.reduce((sum, cost) => sum + cost.calls, 0);
   const prompts = new Set(run.answers.map((answer) => answer.promptText)).size;
   const checked = loaded.runSources.filter((source) => source.checkStatus === "done").length;
+  const unchecked = loaded.runSources.filter(
+    (source) => source.status === "failed" || source.checkStatus === "failed",
+  ).length;
 
   return (
     <RunFrame
@@ -60,6 +63,13 @@ export default async function RunOverviewPage({
         />
         <Stat label="Cost" value={dollars(totalCost(costs), 2)} note={`${calls} model calls`} />
       </Stats>
+      {unchecked > 0 && (
+        <p className="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-amber-800">
+          {unchecked} of {loaded.runSources.length} pages could not be read or checked, so the
+          verdicts leave out what they say.{" "}
+          <TextLink href={`${loaded.href}/sources`}>See which →</TextLink>
+        </p>
+      )}
 
       <div className="mt-4 grid gap-4 lg:grid-cols-5">
         <div className="lg:col-span-3">

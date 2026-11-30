@@ -23,7 +23,7 @@ export function retriedQueue(deadLetter: string) {
     retryLimit: 2,
     retryDelay: 30,
     retryBackoff: true,
-    expireInSeconds: 120,
+    expireInSeconds: 600,
     deadLetter,
   } satisfies Omit<Queue, "name">;
 }

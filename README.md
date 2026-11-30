@@ -97,6 +97,7 @@ See [docs/decisions.md](docs/decisions.md).
 - Pages are read as the server sends them: text that only JavaScript draws, PDFs and pages behind bot protection (G2, Reddit, Trustpilot) are not read.
 - A page that describes several offerings (plans for agencies next to plans for brands) can contradict a claim meant for one of them, and two such pages on the brand's site can raise a false Needs update.
 - When the brand's site says nothing about a fact, other sites decide, and reviews go out of date at different speeds. If they disagree the claim stays Inconclusive, so an AI error that some old reviews repeat is shown as unsettled, not as wrong. The fix on the brand's side is the same either way: state the fact on its own site.
+- A claim is one fact, so an answer that copies a pricing table becomes dozens of claims: one answer in the live run gave 76. Every page is checked against all of them, and a check took up to two minutes at 204 claims.
 - Answers come from the model APIs with web search, not from the ChatGPT or Gemini apps, which add their own instructions, memory and location.
 - No users or sign-in: anyone who can open the app can change every project.
 - Projects cannot be deleted, and their brand name and website cannot be changed.

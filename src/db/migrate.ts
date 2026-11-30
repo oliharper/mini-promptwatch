@@ -25,6 +25,7 @@ for (const [queue, deadLetter] of [
   // A queue names its dead letter queue, so that one must exist first.
   await boss.createQueue(deadLetter);
   await boss.createQueue(queue, retriedQueue(deadLetter));
+  await boss.updateQueue(queue, retriedQueue(deadLetter));
 }
 await boss.stop();
 
