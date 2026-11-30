@@ -218,7 +218,7 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 ## Tests
 
-- **Chose:** integration tests (Vitest, one Postgres container for the whole run, models stubbed) for the rules in `src/`, and one e2e test per feature (Playwright against `docker compose` in fake mode) that walks it through the pages. A rule already covered by an integration test is not checked again end to end. E2E tests are independent, so they run in parallel, four at a time. CI caches the Docker image layers in GitHub's cache, so an unchanged lockfile does not install dependencies again.
+- **Chose:** integration tests (Vitest, one Postgres container for the whole run, models stubbed) for the rules in `src/`, and one e2e test per feature (Playwright against `docker compose` in fake mode) that walks it through the pages. A rule already covered by an integration test is not checked again end to end. E2E tests are independent, so they run in parallel, four at a time. They start their own compose project (`mini-promptwatch-e2e`, port 3100, its own database volume) with fake models and empty keys, so they never write into the stack in use and cannot reach a paid model. CI caches the Docker image layers in GitHub's cache, so an unchanged lockfile does not install dependencies again.
 - **Turned down:** fake timers in e2e: the waits are in the worker and the browser, separate processes a test cannot fast-forward.
 - **Costs:** the e2e test of reading pages waits up to 15 seconds, since every run reads 46 saved pages and parallel tests share eight readers.
 - **Revisit when:** a test waits on something other than the queue.

@@ -52,7 +52,7 @@ After changing a `schema.ts`, run `pnpm db:generate` to create the SQL migration
 ```bash
 pnpm format:check && pnpm lint && pnpm typecheck
 pnpm test         # integration tests on a throwaway Postgres in Docker, fake models
-pnpm test:e2e     # starts the docker compose stack with fake models, or reuses a running one
+pnpm test:e2e     # starts its own docker compose stack on port 3100, with fake models and no keys
 ```
 
 `pnpm eval` checks saved pages against hand-labelled verdicts with the real judge model. It needs `ANTHROPIC_API_KEY` and costs about $0.04 a run.
