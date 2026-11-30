@@ -180,25 +180,27 @@ function Claims({ run, judged, isChecking, brand, quoteHref }: ClaimsProps) {
         Facts about {brand} that the answers state, and how many answers of each model state each
         one, out of the answers checked for claims. A claim is confirmed or conflicting by what{" "}
         {brand}
-        &apos;s own pages say about it, or by other sites when its own pages settle nothing. Open a
-        claim to see where each answer says it and what each page says.
+        &apos;s own pages say about it, or by other sites when its own pages settle nothing and
+        those sites agree. Open a claim to see where each answer says it and what each page says.
       </p>
       {isChecking && (
         <>
           <p className="text-neutral-500">Checking the claims against the pages…</p>
-          <ClaimTable claims={judged} quoteHref={quoteHref} label="All" />
+          <ClaimTable claims={judged} quoteHref={quoteHref} label="All" brand={brand} />
         </>
       )}
       {!isChecking &&
         OUTCOMES.map((outcome) => {
-          const grouped = judged.filter((claim) => claim.outcome === outcome);
+          const grouped = judged
+            .filter((claim) => claim.outcome === outcome)
+            .toSorted((a, b) => Number(b.otherSitesDisagree) - Number(a.otherSitesDisagree));
           return (
             <details key={outcome} open={outcome === "Conflicting"} className="mt-2">
               <summary className="cursor-pointer font-bold">
                 {outcome}: {grouped.length} {grouped.length === 1 ? "claim" : "claims"}
               </summary>
               {grouped.length > 0 && (
-                <ClaimTable claims={grouped} quoteHref={quoteHref} label={outcome} />
+                <ClaimTable claims={grouped} quoteHref={quoteHref} label={outcome} brand={brand} />
               )}
             </details>
           );
@@ -211,9 +213,10 @@ type ClaimTableProps = {
   claims: JudgedClaim<CountedClaim>[];
   quoteHref: string;
   label: string;
+  brand: string;
 };
 
-function ClaimTable({ claims, quoteHref, label }: ClaimTableProps) {
+function ClaimTable({ claims, quoteHref, label, brand }: ClaimTableProps) {
   return (
     <table aria-label={`${label} claims`} className="mt-2">
       <thead>
@@ -253,6 +256,11 @@ function ClaimTable({ claims, quoteHref, label }: ClaimTableProps) {
                   quoteHref={quoteHref}
                 />
               </details>
+              {claim.otherSitesDisagree && (
+                <p className="text-neutral-500">
+                  Other sites disagree about it, and {brand}&apos;s own pages say nothing.
+                </p>
+              )}
             </td>
             {claim.perModel.map(({ stated, checked }, index) => (
               <td key={trackedModels[index].id} className="px-4 py-2 whitespace-nowrap">

@@ -163,15 +163,29 @@ export function sourceLabel(stances: Evidence["stance"][]): Label {
 export type Outcome = "Confirmed" | "Conflicting" | "Inconclusive";
 
 export function outcome(labels: { label: Label; onBrandSite: boolean }[]): Outcome {
-  const decisive = (onBrandSite: boolean) =>
-    labels
-      .filter((source) => source.onBrandSite === onBrandSite)
-      .map((source) => source.label)
-      .filter((label) => label === "Supports" || label === "Contradicts");
-  const deciding = [decisive(true), decisive(false)].find((found) => found.length > 0) ?? [];
-  if (deciding.includes("Contradicts")) return "Conflicting";
-  if (deciding.includes("Supports")) return "Confirmed";
+  if (otherSitesDisagree(labels)) return "Inconclusive";
+  const deciding = [decisive(labels, true), decisive(labels, false)].find(
+    (found) => found.length > 0,
+  );
+  if (deciding?.includes("Contradicts")) return "Conflicting";
+  if (deciding?.includes("Supports")) return "Confirmed";
   return "Inconclusive";
+}
+
+export function otherSitesDisagree(labels: { label: Label; onBrandSite: boolean }[]) {
+  const otherSites = decisive(labels, false);
+  return (
+    decisive(labels, true).length === 0 &&
+    otherSites.includes("Supports") &&
+    otherSites.includes("Contradicts")
+  );
+}
+
+function decisive(labels: { label: Label; onBrandSite: boolean }[], onBrandSite: boolean) {
+  return labels
+    .filter((source) => source.onBrandSite === onBrandSite)
+    .map((source) => source.label)
+    .filter((label) => label === "Supports" || label === "Contradicts");
 }
 
 export function judgeClaims<Claim extends { id: string }>(
@@ -191,6 +205,7 @@ export function judgeClaims<Claim extends { id: string }>(
     return {
       ...claim,
       outcome: outcome(speaking),
+      otherSitesDisagree: otherSitesDisagree(speaking),
       sources: speaking,
       silentSources: checked.length - speaking.length,
     };
