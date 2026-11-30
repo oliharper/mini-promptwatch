@@ -29,3 +29,5 @@ export function visibility(runAnswers: Answer[], brands: Brand[]) {
     })),
   }));
 }
+
+export type BrandVisibility = ReturnType<typeof visibility>[number];

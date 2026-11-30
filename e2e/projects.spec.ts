@@ -5,15 +5,17 @@ const uniqueBrand = () => `Acme ${crypto.randomUUID().slice(0, 8)}`;
 test("a project is created and its prompts are added, edited and deleted", async ({ page }) => {
   const brand = uniqueBrand();
   await page.goto("/");
-  await page.getByRole("link", { name: "New project" }).click();
+  await page.getByRole("main").getByRole("link", { name: "New project" }).click();
   await page.getByLabel("Brand name").fill(brand);
   await page.getByLabel("Other names").fill("Acme, Acme");
   await page.getByLabel("Website").fill("acme.example");
   await page.getByRole("button", { name: "Create project" }).click();
 
   await expect(page.getByRole("heading", { name: brand })).toBeVisible();
+  await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("textbox", { name: "Other names" })).toHaveValue("Acme");
   await expect(page.getByRole("link", { name: "https://acme.example" })).toBeVisible();
+  await page.getByRole("link", { name: "Prompts" }).click();
 
   const newQuestion = page.getByLabel("New question");
   await newQuestion.fill("What is the best CRM for a startup?");

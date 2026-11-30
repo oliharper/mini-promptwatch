@@ -20,7 +20,7 @@ export function InlineForm({ name, label, submitLabel, action, deleteAction, val
   return (
     <form action={formAction} className="flex flex-wrap gap-2">
       <Input name={name} aria-label={label} defaultValue={state.values?.[name] ?? value} />
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" variant="secondary" disabled={pending}>
         {submitLabel}
       </Button>
       {deleteAction && (

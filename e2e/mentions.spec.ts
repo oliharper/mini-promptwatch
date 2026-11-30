@@ -13,17 +13,24 @@ test("a run shows how often each model names the brand and its competitors, and 
   await expect(page.getByLabel("Question", { exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Run prompts" }).click();
 
-  const row = (name: string) => page.getByRole("row", { name });
-  await expect(row("Surfer SEO")).toHaveText("Surfer SEO0 of 1 · 0%0 of 1 · 0%");
-  await expect(row("Otterly.AI")).toHaveText("Otterly.AI1 of 1 · 100%1 of 1 · 100%");
-  const gptAnswer = page.getByRole("article", { name: "GPT-6.2 Sol" });
-  await expect(gptAnswer.getByText("Answered by fake")).toBeVisible();
-  await expect(gptAnswer.getByRole("link", { name: /peec/ }).first()).toBeVisible();
-  await expect(gptAnswer.getByText("Surfer SEO not named")).toBeVisible();
-  await expect(gptAnswer.getByText("Competitors named: Otterly.AI, Peec AI")).toBeVisible();
-
+  const visibility = (name: string) =>
+    page.getByRole("table", { name: "Visibility" }).getByRole("row", { name }).getByRole("cell");
+  await expect(visibility("Surfer SEO")).toHaveText(["0% · 0 of 1", "0% · 0 of 1"]);
+  await expect(visibility("Otterly.AI")).toHaveText(["100% · 1 of 1", "100% · 1 of 1"]);
   const runPage = page.url();
-  await page.getByRole("link", { name: "Back to the project" }).click();
+
+  await page
+    .getByRole("navigation", { name: "Run" })
+    .getByRole("link", { name: /^Answers/ })
+    .click();
+  const answer = (model: string) => page.getByRole("row").filter({ hasText: model });
+  await expect(answer("GPT-6.2 Sol").getByRole("cell").nth(0)).toHaveText("Not named");
+  await expect(answer("GPT-6.2 Sol").getByRole("cell").nth(3)).toHaveText("Otterly.AI, Peec AI");
+  await answer("GPT-6.2 Sol").locator("summary").click();
+  await expect(answer("GPT-6.2 Sol").getByText("Answered by fake")).toBeVisible();
+  await expect(answer("GPT-6.2 Sol").getByRole("link", { name: /peec/ }).first()).toBeVisible();
+
+  await page.getByRole("link", { name: "Settings" }).click();
   const save = async (field: string, value: string) => {
     const saved = page.waitForResponse((response) => response.request().method() === "POST");
     await page.getByRole("textbox", { name: field }).fill(value);
@@ -34,9 +41,12 @@ test("a run shows how often each model names the brand and its competitors, and 
   await save("Other names", "Surfer");
 
   await page.goto(runPage);
-  await expect(row("Surfer SEO")).toHaveText("Surfer SEO0 of 1 · 0%1 of 1 · 100%");
-  await expect(row("Profound")).toHaveText("Profound1 of 1 · 100%1 of 1 · 100%");
-  await expect(row("Otterly.AI")).toHaveCount(0);
-  const geminiAnswer = page.getByRole("article", { name: "Gemini 4 Hydrogen" });
-  await expect(geminiAnswer.getByText("Surfer SEO named")).toBeVisible();
+  await expect(visibility("Surfer SEO")).toHaveText(["0% · 0 of 1", "100% · 1 of 1"]);
+  await expect(visibility("Profound")).toHaveText(["100% · 1 of 1", "100% · 1 of 1"]);
+  await expect(visibility("Otterly.AI")).toHaveCount(0);
+  await page
+    .getByRole("navigation", { name: "Run" })
+    .getByRole("link", { name: /^Answers/ })
+    .click();
+  await expect(answer("Gemini 4 Hydrogen").getByRole("cell").nth(0)).toHaveText("Named");
 });

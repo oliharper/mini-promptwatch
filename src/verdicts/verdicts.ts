@@ -135,6 +135,7 @@ export async function getQuote(runId: string, evidenceId: string) {
     .select({
       quote: evidence.quote,
       stance: evidence.stance,
+      claimId: claims.id,
       claim: claims.text,
       url: sources.url,
       finalUrl: sources.finalUrl,
@@ -205,6 +206,7 @@ export function judgeClaims<Claim extends { id: string }>(
     return {
       ...claim,
       outcome: outcome(speaking),
+      brandSiteDecides: decisive(speaking, true).length > 0,
       otherSitesDisagree: otherSitesDisagree(speaking),
       sources: speaking,
       silentSources: checked.length - speaking.length,

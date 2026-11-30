@@ -1,5 +1,5 @@
 import type { RunCost, Step } from "#costs/costs.ts";
-import { modelName } from "#runs/models.ts";
+import { Cell, ModelChip, Table } from "#app/components.tsx";
 
 const stepNames: Record<Step, string> = {
   answer: "Answers",
@@ -9,40 +9,35 @@ const stepNames: Record<Step, string> = {
   check: "Checking pages",
 };
 
-const dollars = (usd: number) => `$${usd.toFixed(4)}`;
+export const dollars = (usd: number, digits = 4) => `$${usd.toFixed(digits)}`;
+
+export function totalCost(costs: RunCost[]) {
+  return costs.reduce((sum, { usd }) => sum + usd, 0);
+}
 
 export function CostTable({ costs }: { costs: RunCost[] }) {
-  const total = costs.reduce((sum, { usd }) => sum + usd, 0);
-
   return (
-    <table aria-label="Cost">
-      <thead>
-        <tr>
-          {["Step", "Model", "Calls", "Cost"].map((title) => (
-            <th key={title} scope="col" className="py-2 pr-8 text-left">
-              {title}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {costs.map(({ step, model, calls, usd }) => (
-          <tr key={`${step} ${model}`} className="border-t border-neutral-300">
-            <th scope="row" className="py-2 pr-8 text-left font-normal">
-              {stepNames[step]}
-            </th>
-            <td className="py-2 pr-8">{modelName(model)}</td>
-            <td className="py-2 pr-8">{calls}</td>
-            <td className="py-2 pr-8">{dollars(usd)}</td>
-          </tr>
-        ))}
-        <tr className="border-t border-neutral-300">
-          <th scope="row" colSpan={3} className="py-2 pr-8 text-left">
-            Total
+    <Table label="Cost" columns={["Step", "Model", "Calls", "Cost"]}>
+      {costs.map(({ step, model, calls, usd }) => (
+        <tr key={`${step} ${model}`}>
+          <th scope="row" className="px-4 py-3 text-left font-normal">
+            {stepNames[step]}
           </th>
-          <td className="py-2 pr-8 font-bold">{dollars(total)}</td>
+          <Cell>
+            <ModelChip model={model} />
+          </Cell>
+          <Cell>{calls}</Cell>
+          <Cell>{dollars(usd)}</Cell>
         </tr>
-      </tbody>
-    </table>
+      ))}
+      <tr>
+        <th scope="row" colSpan={3} className="px-4 py-3 text-left font-medium">
+          Total
+        </th>
+        <Cell>
+          <span className="font-medium">{dollars(totalCost(costs))}</span>
+        </Cell>
+      </tr>
+    </Table>
   );
 }

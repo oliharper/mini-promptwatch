@@ -136,9 +136,11 @@ test("claims get their outcome from the brand's own pages first, brand pages tha
 
   const judged = judgeClaims([pro, starter], await getSources(runId), await getEvidence(runId));
 
-  expect(judged.map((claim) => [claim.text, claim.outcome, claim.silentSources])).toEqual([
-    ["Acme's Pro plan costs $25 per month.", "Conflicting", 0],
-    ["Acme's Starter plan costs $10 per month.", "Confirmed", 2],
+  expect(
+    judged.map((claim) => [claim.text, claim.outcome, claim.brandSiteDecides, claim.silentSources]),
+  ).toEqual([
+    ["Acme's Pro plan costs $25 per month.", "Conflicting", true, 0],
+    ["Acme's Starter plan costs $10 per month.", "Confirmed", true, 2],
   ]);
   expect(judged[0].sources.map(({ label, onBrandSite }) => [label, onBrandSite])).toEqual([
     ["Supports", true],

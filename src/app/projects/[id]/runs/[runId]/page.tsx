@@ -1,424 +1,206 @@
-import { notFound } from "next/navigation";
-import { countClaims, getClaims, type CountedClaim } from "#claims/claims.ts";
 import { getCosts } from "#costs/costs.ts";
-import { isNamed, visibility } from "#mentions/mentions.ts";
-import { getProject } from "#projects/projects.ts";
-import { modelName, trackedModels } from "#runs/models.ts";
-import { getSources, type Source } from "#sources/sources.ts";
-import { getRun, type Run } from "#runs/runs.ts";
-import type { answers } from "#runs/schema.ts";
-import {
-  accuracy,
-  getEvidence,
-  judgeClaims,
-  type JudgedClaim,
-  needsUpdate,
-  type Outcome,
-} from "#verdicts/verdicts.ts";
-import { TextLink, Time } from "#app/components.tsx";
-import { RefreshEvery } from "./refresh-every.tsx";
-import { CostTable } from "./costs.tsx";
-import { AccuracyTable, NeedsUpdate, PagesSay } from "./verdicts.tsx";
+import { type BrandVisibility, visibility } from "#mentions/mentions.ts";
+import { trackedModels } from "#runs/models.ts";
+import { accuracy, type Accuracy, needsUpdate } from "#verdicts/verdicts.ts";
+import { ButtonLink, ModelChip, Panel, Stat, Stats } from "#app/components.tsx";
+import { dollars, totalCost } from "./costs.tsx";
+import { loadRun, type LoadedRun } from "./load-run.ts";
+import { RunFrame } from "./run-frame.tsx";
+import { claimsState, ClaimTable, NeedsUpdate } from "./verdicts.tsx";
 
-export default async function RunPage({ params }: PageProps<"/projects/[id]/runs/[runId]">) {
+const FIX_FIRST = 5;
+
+export default async function RunOverviewPage({
+  params,
+}: PageProps<"/projects/[id]/runs/[runId]">) {
   const { id, runId } = await params;
-  const run = await getRun(id, runId);
-  const project = await getProject(id);
-  if (!run || !project) notFound();
-  const runClaims = await getClaims(runId);
-  const runSources = await getSources(runId);
-  const judged = judgeClaims(
-    countClaims(runClaims, run.answers),
-    runSources,
-    await getEvidence(runId),
-  );
+  const loaded = await loadRun(id, runId);
+  const { project, run, judged } = loaded;
   const costs = await getCosts(runId);
-  const quoteHref = `/projects/${id}/runs/${runId}/quotes`;
   const brands = [
     { name: project.brandName, otherNames: project.otherNames },
     ...project.competitors.map((name) => ({ name })),
   ];
-  const byPrompt = Map.groupBy(run.answers, (answer) => answer.promptText);
-  const waiting = run.answers.filter((answer) => answer.status === "pending").length;
-  const failed = run.answers.filter((answer) => answer.status === "failed").length;
-  const isChecking =
-    run.claimsStatus === "done" &&
-    (run.sourcesStatus === "pending" ||
-      runSources.some((source) => source.checkStatus === "pending"));
+  const [own, ...competitors] = visibility(run.answers, brands);
+  const ranked = [own, ...competitors.toSorted((a, b) => named(b) - named(a))];
+  const runAccuracy = accuracy(judged);
+  const flags = needsUpdate(judged);
+  const flaggedPages = new Set(flags.flatMap(({ pages }) => pages.map((page) => page.id)));
+  const fixFirst = judged.filter(
+    (claim) => claim.outcome === "Conflicting" || claim.otherSitesDisagree,
+  );
+  const conflicting = judged.filter((claim) => claim.outcome === "Conflicting").length;
+  const calls = costs.reduce((sum, cost) => sum + cost.calls, 0);
+  const prompts = new Set(run.answers.map((answer) => answer.promptText)).size;
+  const checked = loaded.runSources.filter((source) => source.checkStatus === "done").length;
 
   return (
-    <main>
-      <TextLink href={`/projects/${id}`}>Back to the project</TextLink>
-      <h1 className="mt-6 text-3xl font-bold">
-        Run of <Time date={run.createdAt} />
-      </h1>
-      {(run.claimsStatus === "pending" || isChecking) && <RefreshEvery seconds={1} />}
+    <RunFrame
+      loaded={loaded}
+      tab="overview"
+      description={`${prompts} prompts asked to ${trackedModels.length} models · ${judged.length} claims about ${project.brandName} checked against ${checked} pages`}
+    >
+      <Stats label="Summary">
+        <Stat
+          label="Visibility"
+          value={percent(named(own), answered(own))}
+          note={`${project.brandName} named in ${named(own)} of ${answered(own)} answers`}
+        />
+        <Stat
+          label="Accuracy"
+          value={percent(runAccuracy.total.confirmed, runAccuracy.total.stated)}
+          note={`${runAccuracy.total.confirmed} of ${runAccuracy.total.stated} statements confirmed`}
+        />
+        <Stat
+          label="Conflicting"
+          dot="red"
+          value={conflicting}
+          note="claims the pages contradict"
+        />
+        <Stat
+          label="Needs update"
+          value={flaggedPages.size}
+          note={`${project.brandName} pages that disagree`}
+        />
+        <Stat label="Cost" value={dollars(totalCost(costs), 2)} note={`${calls} model calls`} />
+      </Stats>
 
-      <h2 className="mt-8 text-xl font-bold">Visibility</h2>
-      <p className="mb-4 text-neutral-500">
-        Answers that name each brand, out of the answers received. Not counted: {failed} failed,{" "}
-        {waiting} waiting.
-      </p>
-      <table>
-        <thead>
-          <tr>
-            <th />
-            {trackedModels.map((model) => (
-              <th key={model.id} scope="col" className="px-4 py-2 text-left">
-                {model.name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {visibility(run.answers, brands).map(({ name, perModel }) => (
-            <tr key={name} className="border-t border-neutral-300">
-              <th scope="row" className="py-2 pr-4 text-left">
-                {name}
-              </th>
-              {perModel.map(({ named, answered }, index) => (
-                <td key={trackedModels[index].id} className="px-4 py-2">
-                  {answered === 0
-                    ? "No answers"
-                    : `${named} of ${answered} · ${Math.round((named / answered) * 100)}%`}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="mt-4 grid gap-4 lg:grid-cols-5">
+        <div className="lg:col-span-3">
+          <Panel title="Brands by visibility" note="Share of answers that name each brand">
+            <BrandBars brands={ranked} />
+          </Panel>
+        </div>
+        <div className="lg:col-span-2">
+          <Panel title="Accuracy by model" note="Share of statements the pages confirm">
+            <AccuracyByModel accuracy={runAccuracy} />
+          </Panel>
+        </div>
+      </div>
 
-      {judged.length > 0 && (
-        <>
-          <h2 className="mt-8 text-xl font-bold">Accuracy</h2>
-          <p className="mb-4 text-neutral-500">
-            Share of the claims each model states as fact that the pages confirm. A claim counts
-            once for each answer that states it.
-            {isChecking && " The pages are still being checked, so this may change."}
-          </p>
-          <AccuracyTable accuracy={accuracy(judged)} />
-        </>
+      <div className="mt-4">
+        <Panel
+          title="Fix first"
+          note={`Claims the pages contradict, then claims other sites disagree about while ${project.brandName}'s pages say nothing`}
+          actions={
+            judged.length > 0 && (
+              <ButtonLink href={`${loaded.href}/claims`} variant="secondary">
+                All {judged.length} claims →
+              </ButtonLink>
+            )
+          }
+        >
+          <FixFirst loaded={loaded} claims={fixFirst} />
+        </Panel>
+      </div>
+
+      {flags.length > 0 && (
+        <div className="mt-4">
+          <Panel
+            title="Needs update"
+            note={`Pages on ${project.brandName}'s site that disagree about a claim. If they describe the same offer, one of them is out of date; pages about different offers, such as plans for businesses and for individuals, can both be right.`}
+          >
+            <NeedsUpdate flags={flags} loaded={loaded} />
+          </Panel>
+        </div>
       )}
-
-      <h2 className="mt-8 text-xl font-bold">Cost</h2>
-      <p className="mb-4 text-neutral-500">
-        What the model calls of this run cost, as billed by Vercel AI Gateway or priced from
-        Anthropic's token prices. Calls that failed are not counted.
-      </p>
-      <CostTable costs={costs} />
-
-      <h2 className="mt-8 text-xl font-bold">Claims</h2>
-      <Claims
-        run={run}
-        judged={judged}
-        isChecking={isChecking}
-        brand={project.brandName}
-        quoteHref={quoteHref}
-      />
-
-      {judged.length > 0 && (
-        <>
-          <h2 className="mt-8 text-xl font-bold">Needs update</h2>
-          <NeedsUpdate
-            flags={needsUpdate(judged)}
-            brand={project.brandName}
-            quoteHref={quoteHref}
-          />
-        </>
-      )}
-
-      <h2 className="mt-8 text-xl font-bold">Sources</h2>
-      <Sources run={run} runSources={runSources} brand={project.brandName} />
-
-      {[...byPrompt].map(([prompt, promptAnswers]) => (
-        <section key={prompt} className="mt-8">
-          <h2 className="text-xl font-bold">{prompt}</h2>
-          {promptAnswers.map((answer) => (
-            <Answer
-              key={answer.id}
-              answer={answer}
-              brand={project.brandName}
-              otherNames={project.otherNames}
-              competitors={project.competitors}
-            />
-          ))}
-        </section>
-      ))}
-    </main>
+    </RunFrame>
   );
 }
 
-type ClaimsProps = {
-  run: Run;
-  judged: JudgedClaim<CountedClaim>[];
-  isChecking: boolean;
-  brand: string;
-  quoteHref: string;
-};
+const named = (brand: BrandVisibility) =>
+  brand.perModel.reduce((sum, model) => sum + model.named, 0);
+const answered = (brand: BrandVisibility) =>
+  brand.perModel.reduce((sum, model) => sum + model.answered, 0);
 
-const OUTCOMES: Outcome[] = ["Conflicting", "Inconclusive", "Confirmed"];
-
-function Claims({ run, judged, isChecking, brand, quoteHref }: ClaimsProps) {
-  if (run.claimsStatus === "pending") {
-    const checked = run.answers.filter((answer) => answer.claimsStatus !== "pending").length;
-    return (
-      <p className="text-neutral-500">
-        Finding claims about {brand}… {checked} of {run.answers.length} answers checked.
-      </p>
-    );
-  }
-  if (run.claimsStatus === "failed") {
-    return <p className="text-red-700">Grouping claims failed: {run.claimsError}</p>;
-  }
-  if (judged.length === 0) {
-    return <p className="text-neutral-500">The answers state no facts about {brand}.</p>;
-  }
-
-  return (
-    <>
-      <p className="mb-4 text-neutral-500">
-        Facts about {brand} that the answers state, and how many answers of each model state each
-        one, out of the answers checked for claims. A claim is confirmed or conflicting by what{" "}
-        {brand}
-        &apos;s own pages say about it, or by other sites when its own pages settle nothing and
-        those sites agree. Open a claim to see where each answer says it and what each page says.
-      </p>
-      {isChecking && (
-        <>
-          <p className="text-neutral-500">Checking the claims against the pages…</p>
-          <ClaimTable claims={judged} quoteHref={quoteHref} label="All" brand={brand} />
-        </>
-      )}
-      {!isChecking &&
-        OUTCOMES.map((outcome) => {
-          const grouped = judged
-            .filter((claim) => claim.outcome === outcome)
-            .toSorted((a, b) => Number(b.otherSitesDisagree) - Number(a.otherSitesDisagree));
-          return (
-            <details key={outcome} open={outcome === "Conflicting"} className="mt-2">
-              <summary className="cursor-pointer font-bold">
-                {outcome}: {grouped.length} {grouped.length === 1 ? "claim" : "claims"}
-              </summary>
-              {grouped.length > 0 && (
-                <ClaimTable claims={grouped} quoteHref={quoteHref} label={outcome} brand={brand} />
-              )}
-            </details>
-          );
-        })}
-    </>
-  );
+function percent(part: number, whole: number) {
+  return whole === 0 ? "–" : width(part, whole);
 }
 
-type ClaimTableProps = {
-  claims: JudgedClaim<CountedClaim>[];
-  quoteHref: string;
-  label: string;
-  brand: string;
-};
+function width(part: number, whole: number) {
+  return `${whole === 0 ? 0 : Math.round((part / whole) * 100)}%`;
+}
 
-function ClaimTable({ claims, quoteHref, label, brand }: ClaimTableProps) {
+const brandColors = ["bg-blue-600", "bg-teal-500", "bg-amber-400", "bg-violet-500", "bg-rose-400"];
+
+function BrandBars({ brands }: { brands: BrandVisibility[] }) {
   return (
-    <table aria-label={`${label} claims`} className="mt-2">
-      <thead>
+    <table aria-label="Visibility" className="w-full">
+      <thead className="text-left text-neutral-500">
         <tr>
-          <th scope="col" className="py-2 pr-4 text-left">
-            Claim
+          <th scope="col" className="py-2 font-normal">
+            Brand
           </th>
           {trackedModels.map((model) => (
-            <th key={model.id} scope="col" className="px-4 py-2 text-left">
-              {model.name}
+            <th key={model.id} scope="col" className="py-2 font-normal">
+              <ModelChip model={model.id} />
             </th>
           ))}
         </tr>
       </thead>
-      <tbody>
-        {claims.map((claim) => (
-          <tr key={claim.id} className="border-t border-neutral-300 align-top">
-            <td className="py-2 pr-4">
-              <details>
-                <summary className="cursor-pointer">{claim.text}</summary>
-                <h4 className="mt-2 font-bold">What the answers say</h4>
-                <ul className="mt-2 grid gap-2">
-                  {claim.mentions.map((mention) => (
-                    <li key={mention.mentionId}>
-                      <blockquote className="border-l-4 border-neutral-300 pl-3">
-                        {mention.quote}
-                      </blockquote>
-                      <p className="text-neutral-500">
-                        {modelName(mention.trackedModel)} · {mention.promptText}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-                <PagesSay
-                  sources={claim.sources}
-                  silentSources={claim.silentSources}
-                  quoteHref={quoteHref}
-                />
-              </details>
-              {claim.otherSitesDisagree && (
-                <p className="text-neutral-500">
-                  Other sites disagree about it, and {brand}&apos;s own pages say nothing.
-                </p>
-              )}
-            </td>
-            {claim.perModel.map(({ stated, checked }, index) => (
-              <td key={trackedModels[index].id} className="px-4 py-2 whitespace-nowrap">
-                {stated} of {checked}
-              </td>
-            ))}
-          </tr>
-        ))}
+      <tbody className="divide-y divide-neutral-100">
+        {brands.map((brand, index) => {
+          const color = brandColors[index % brandColors.length];
+          return (
+            <tr key={brand.name}>
+              <th scope="row" className="py-3 pr-4 text-left font-normal">
+                <span className="flex items-center gap-2">
+                  <span className={`size-2 rounded-full ${color}`} />
+                  {brand.name}
+                </span>
+              </th>
+              {brand.perModel.map((model, modelIndex) => (
+                <td key={trackedModels[modelIndex].id} className="py-3 pr-4">
+                  <span className="flex items-center gap-2 whitespace-nowrap">
+                    <span className="h-2 w-24 rounded-full bg-neutral-100">
+                      <span
+                        className={`block h-2 rounded-full ${color}`}
+                        style={{ width: width(model.named, model.answered) }}
+                      />
+                    </span>
+                    {model.answered === 0
+                      ? "No answers"
+                      : `${percent(model.named, model.answered)} · ${model.named} of ${model.answered}`}
+                  </span>
+                </td>
+              ))}
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );
 }
 
-type SourcesProps = {
-  run: Run;
-  runSources: Source[];
-  brand: string;
-};
-
-function Sources({ run, runSources, brand }: SourcesProps) {
-  if (run.claimsStatus === "pending") {
-    return <p className="text-neutral-500">Pages are chosen once the claims are found.</p>;
-  }
-  if (run.claimsStatus === "failed") {
-    return <p className="text-neutral-500">No claims, so no pages were chosen.</p>;
-  }
-  if (run.sourcesStatus === "pending") {
-    return <p className="text-neutral-500">Choosing pages on {brand}&apos;s site…</p>;
-  }
-  if (run.sourcesStatus === "failed") {
-    return <p className="text-red-700">Choosing pages failed: {run.sourcesError}</p>;
-  }
-  if (runSources.length === 0) {
-    return <p className="text-neutral-500">No pages were read.</p>;
-  }
-
+function AccuracyByModel({ accuracy: { perModel } }: { accuracy: Accuracy }) {
   return (
-    <>
-      <p className="text-neutral-500">
-        Pages the claims are checked against: pages on {brand}&apos;s site chosen for the claims,
-        and the pages the answers with claims cite.
-      </p>
-      <SourceList
-        title={`On ${brand}'s site`}
-        sources={runSources.filter((source) => source.onBrandSite)}
-      />
-      <SourceList
-        title="On other sites"
-        sources={runSources.filter((source) => !source.onBrandSite)}
-      />
-    </>
+    <ul className="grid gap-4">
+      {perModel.map(({ stated, confirmed, inconclusive, conflicting }, index) => (
+        <li key={trackedModels[index].id} aria-label={trackedModels[index].name}>
+          <p className="flex items-center justify-between">
+            <ModelChip model={trackedModels[index].id} />
+            <span className="font-semibold">{percent(confirmed, stated)}</span>
+          </p>
+          <span className="mt-2 flex h-2 overflow-hidden rounded-full bg-neutral-100">
+            <span className="bg-emerald-500" style={{ width: width(confirmed, stated) }} />
+            <span className="bg-amber-400" style={{ width: width(inconclusive, stated) }} />
+            <span className="bg-red-500" style={{ width: width(conflicting, stated) }} />
+          </span>
+          <p className="mt-1 text-xs text-neutral-500">
+            {confirmed} confirmed · {inconclusive} inconclusive · {conflicting} conflicting, of{" "}
+            {stated} statements
+          </p>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-function SourceList({ title, sources }: { title: string; sources: Source[] }) {
-  const read = sources.filter((source) => source.status === "read").length;
-
-  return (
-    <section aria-label={title}>
-      <h3 className="mt-4 font-bold">
-        {title}: {read} of {sources.length} read
-      </h3>
-      <ul className="mt-2 grid gap-1 break-all">
-        {sources.map((source) => (
-          <li key={source.id}>
-            <TextLink href={source.address}>{source.address}</TextLink>{" "}
-            <span className="text-neutral-500">· {sourceState(source)}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function sourceState(source: Source) {
-  if (source.status === "pending") return "Reading…";
-  if (source.status === "failed") return `Not read: ${source.error}`;
-  return [source.title, source.published ?? "no date", checkState(source)]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-function checkState(source: Source) {
-  if (source.checkStatus === "pending") return "Checking…";
-  if (source.checkStatus === "failed") return `Not checked: ${source.checkError}`;
-  if (source.checkStatus === "skipped") return "Not checked: does not name the brand";
-}
-
-type AnswerProps = {
-  answer: typeof answers.$inferSelect;
-  brand: string;
-  otherNames: string[];
-  competitors: string[];
-};
-
-function Answer({ answer, brand, otherNames, competitors }: AnswerProps) {
-  const name = modelName(answer.trackedModel);
-
-  return (
-    <article aria-label={name} className="mt-4 rounded-md border border-neutral-300 p-4">
-      <h3 className="font-bold">{name}</h3>
-      {answer.status === "pending" && <p className="text-neutral-500">Waiting for the answer…</p>}
-      {answer.status === "failed" && <p className="text-red-700">Failed: {answer.error}</p>}
-      {answer.status === "done" && (
-        <>
-          <p className="text-neutral-500">Answered by {answer.answeredBy}</p>
-          <Mentions
-            text={answer.text ?? ""}
-            brand={brand}
-            otherNames={otherNames}
-            competitors={competitors}
-          />
-          {answer.claimsStatus === "failed" && (
-            <p className="text-red-700">Claims failed: {answer.claimsError}</p>
-          )}
-          <details className="my-2">
-            <summary className="cursor-pointer">Answer</summary>
-            <p className="mt-2 whitespace-pre-wrap">{answer.text}</p>
-          </details>
-          <h4 className="font-bold">Cited pages</h4>
-          {answer.citations?.length ? (
-            <ul className="grid gap-1 break-all">
-              {answer.citations.map((citation) => (
-                <li key={citation.url}>
-                  <TextLink href={citation.url}>{citation.url}</TextLink>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-neutral-500">None</p>
-          )}
-        </>
-      )}
-    </article>
-  );
-}
-
-function Mentions({
-  text,
-  brand,
-  otherNames,
-  competitors,
-}: {
-  text: string;
-  brand: string;
-  otherNames: string[];
-  competitors: string[];
-}) {
-  const named = competitors.filter((competitor) => isNamed(text, competitor));
-
-  return (
-    <>
-      <p className="mt-2 font-bold">
-        {isNamed(text, brand, ...otherNames) ? `${brand} named` : `${brand} not named`}
-      </p>
-      {competitors.length > 0 && (
-        <p>Competitors named: {named.length ? named.join(", ") : "none"}</p>
-      )}
-    </>
-  );
+function FixFirst({ loaded, claims }: { loaded: LoadedRun; claims: LoadedRun["judged"] }) {
+  const state = claimsState(loaded);
+  if (state) return state;
+  if (claims.length === 0) {
+    return <p className="text-neutral-500">No claim conflicts with the pages.</p>;
+  }
+  return <ClaimTable label="Fix first" claims={claims.slice(0, FIX_FIRST)} loaded={loaded} />;
 }
