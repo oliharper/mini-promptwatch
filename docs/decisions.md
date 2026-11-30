@@ -1,6 +1,6 @@
 # Decisions
 
-Each entry: what we chose, what we turned down, what it costs, and when to revisit it, where those apply.
+The full record for working on the code. `README.md` lists only the key decisions. Each entry: what we chose, what we turned down, what it costs, and when to revisit it, where those apply.
 
 ## Job queue in the same Postgres
 

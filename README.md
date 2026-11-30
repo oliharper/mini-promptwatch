@@ -1,6 +1,25 @@
 # Mini Promptwatch
 
-Tracks how AI models talk about a brand and fact-checks their claims against the pages they come from.
+Tracks how AI models talk about a brand and fact-checks what they say against the brand's own pages.
+
+## Results on Promptwatch
+
+**Video walkthrough:** [watch](https://youtu.be/LR6Dp0U4efw)
+
+Live run on 30 Nov 2026: 6 prompts (2 general, 4 about Promptwatch) asked to GPT-6.2 Sol and Gemini 4 Hydrogen; competitors Peec AI, Profound and Otterly.AI.
+
+- **Promptwatch's own pages disagree.** In 5 of the 6 Conflicting claims one Promptwatch page is for and another against. The docs: "There is no cap on how many models a monitor or project can track". The AI agent instructions: "4 of your choice". 5 pages need an update.
+- **Missing from general questions:** 0 of 4 answers name Promptwatch; Peec AI, Profound and Otterly.AI 4 of 4 (Visibility by prompt, below).
+- **Accuracy 94%:** 269 of 286 statements confirmed. Of 204 claims, 187 Confirmed, 11 Inconclusive, 6 Conflicting.
+- **$1.01** for the run, 56 model calls.
+
+![Run overview: visibility, accuracy, conflicts, Needs update, cost, and visibility by prompt](docs/screenshots/overview.png)
+
+![Claims filtered by outcome, contradicted ones first](docs/screenshots/claims.png)
+
+![One claim: what the AI said next to the page that decides it, then all evidence](docs/screenshots/claim.png)
+
+![Needs update: two Promptwatch pages that say different things about the same fact](docs/screenshots/needs-update.png)
 
 ## Run it
 
@@ -12,103 +31,110 @@ docker compose up --build
 
 Open http://localhost:3000, create a project with a few questions and click "Run prompts".
 
-Out of the box the answers come from fake models: no keys, no cost. To get real answers, put these in `.env` (see `.env.example`) before `docker compose up`:
+No `.env` needed: fake models replay saved answers about Peec AI, so name a project Peec AI to see claims and verdicts. For real answers, copy `.env.example` to `.env` and set `MODELS`:
 
 | `MODELS` | Who answers                                                                   | Needs                                     |
 | -------- | ----------------------------------------------------------------------------- | ----------------------------------------- |
-| `fake`   | A fixed answer, no network. The default.                                      | nothing                                   |
+| `fake`   | Saved answers, no network. The default.                                       | nothing                                   |
 | `claude` | Claude Haiku with web search stands in for both tracked models.               | `ANTHROPIC_API_KEY`                       |
 | `live`   | GPT-6.2 Sol and Gemini 4 Hydrogen with web search, through Vercel AI Gateway. | `AI_GATEWAY_API_KEY`, `ANTHROPIC_API_KEY` |
 
-In `claude` and `live` modes, Claude Haiku reads the claims about the brand out of every answer and picks the brand's pages to check them against, and the worker reads those pages and the pages the answers cite. In `fake` mode the saved answers describe tools such as Peec AI, so a project with the brand Peec AI shows their claims, and the pages come from a saved copy of peec.ai and the pages the answers cite.
-
 ## Architecture
 
-Three containers: the Next.js app, a worker and Postgres. The app only writes rows and reads them back. Every model call and page fetch happens in the worker, as jobs in a Postgres queue (pg-boss). Each job ends in one transaction that stores its result and queues the next step, so a failed or slow call holds up only its own job, and the queue retries it.
-
 ```mermaid
-flowchart LR
-  run[Run prompts] --> answer["Answer: one job per prompt and model"]
-  answer --> extract["Read claims: one job per answer"]
-  extract -->|last answer of the run| group["Group claims: one job per run"]
-  group --> pick["Pick pages on the brand's site: one job per run"]
-  pick --> read["Read a page: one job per page"]
-  read --> check["Check the page against every claim: one job per page"]
+flowchart TB
+  user(["Browser"])
+  subgraph compose ["docker compose"]
+    app["Next.js app"] -->|"rows + first jobs"| db[("Postgres<br/>data + job queue")]
+    db <-->|"jobs, results,<br/>next jobs"| worker["Worker"]
+  end
+  subgraph outside ["Outside services"]
+    gateway["Vercel AI Gateway<br/>GPT-6.2 Sol, Gemini 4 Hydrogen"]
+    anthropic["Anthropic API<br/>Claude Haiku 5.5"]
+    web["Brand site and<br/>cited pages"]
+  end
+  user -->|"start run, read results"| app
+  worker -->|"answers"| gateway
+  worker -->|"claims, checks"| anthropic
+  worker -->|"page fetch"| web
 ```
 
-The run page shows each step as it finishes. Mentions, outcomes, accuracy and Needs update are not stored: they are computed from the stored answers and quotes when the page is read, so a rule change applies to past runs without new model calls.
+The app writes rows and reads them; the worker makes every model call and page fetch, as jobs from a queue in Postgres (pg-boss). A run is six steps, each queuing the next:
+
+1. **Answer:** a job per prompt and model.
+2. **Read claims:** a job per answer that names the brand.
+3. **Group equal claims:** a job per run, after the last answer.
+4. **Pick pages:** up to 15 on the brand's site, a job per run.
+5. **Read a page:** a job per page, picked or cited by an answer.
+6. **Check the page against every claim:** a job per page.
+
+Verdicts, accuracy and visibility are computed when a page opens, never stored.
 
 ## Claims, evidence and verdicts
 
-A claim is a fact about the brand that an answer states, such as "the Pro plan costs $245 per month". Every page read for the run is checked against all its claims: the model quotes the passages that support, contradict or relate to each claim, and the code keeps a quote only if it is on the page word for word. Each quote links to the stored page text with the quote highlighted.
+- **Claim:** one fact about the brand that an answer states and the brand's site could settle ("the Pro plan costs $245 per month"). No opinions or comparisons.
+- **Evidence:** each page is checked against all claims. The model quotes passages for or against; the code keeps only quotes found on the page word for word. Each quote opens highlighted on the stored page.
+- **Page verdict:** Supports, Contradicts, Mixed (both) or Nothing relevant.
+- **Outcome:** the brand's own pages decide, other sites only when those are silent. Contradicts makes a claim Conflicting, else Supports makes it Confirmed, else it is Inconclusive.
+- **Needs update:** the brand's own pages both support and contradict a claim.
 
-A page Supports a claim when it has only supporting quotes, Contradicts when only contradicting ones, Mixed when both and Nothing relevant otherwise. A claim is Confirmed or Conflicting by the brand's own pages, or by other sites when the brand's pages settle nothing: any page that contradicts it makes it Conflicting, else any that supports it makes it Confirmed, else it is Inconclusive. Other sites that disagree with each other leave a claim Inconclusive, shown first with a note that the brand's own pages say nothing about it. A claim needs an update when the brand's own pages both support and contradict it.
+**Accuracy** is confirmed statements divided by all statements, per model and overall. A statement is one claim in one answer.
 
-**Accuracy** is the share of statements that are confirmed: confirmed statements divided by all statements, per model and overall. A statement is one claim stated in one answer; an answer that states a claim twice counts once.
+**Eval:** `pnpm eval` checks 6 saved pages against 24 claims; 63 of 67 hand-labelled verdicts agree.
 
-### How good the check is
+## Key decisions
 
-`pnpm eval` runs the real check on 6 saved pages (5 of Peec AI's site and one old review) against 24 claims, and compares the result with 67 verdicts labelled by hand. In the last run 63 of 67 page verdicts agreed, and the overall outcome agreed for 16 of 18 claims. The misses are all the same trap: a page of plans for agencies contradicts claims that AI models made about the plans for brands ("Claude only on Enterprise"), because the claim does not say which plan it means.
+- **The brand's site comes first.** Otherwise single reviews made 28 of 106 claims Conflicting in a trial. Price: an AI error that reviews repeat stays Inconclusive.
+- **The model quotes, the code decides.** Every verdict can be checked in a click, and a rule change reaches old runs without new calls.
+- **Every step is a job in the same Postgres.** A result and the next job are one transaction; a failed call retries alone. Revisit with several workers or services.
+- **Claude Haiku 5.5 at high effort, one call per page.** Sonnet missed a real conflict; Opus caught it at 12 times the price. Revisit with `pnpm eval`.
+- **One fact per claim**, so each gets one verdict. Price: a copied pricing table becomes dozens of claims.
+- **No headless browser.** Saves about 5 seconds a page. Price: text drawn by JavaScript is missed.
 
 ## Cost per check
 
-Every model call records its cost, and the run page shows it per step. Measured on two 6-prompt runs in `claude` mode, for brands with about 107 claims each:
+From the live run above:
 
-| Step                              | Model                         | Cost per run                     |
-| --------------------------------- | ----------------------------- | -------------------------------- |
-| Reading claims out of 12 answers  | Claude Haiku 5.5              | $0.015–0.017                     |
-| Grouping claims                   | Claude Haiku 5.5              | $0.003–0.005                     |
-| Picking pages on the brand's site | Claude Haiku 5.5              | $0.001                           |
-| Checking pages against all claims | Claude Haiku 5.5, high effort | $0.19 for 23 pages, $0.46 for 43 |
+| Step                                       | Model                                          | Cost  |
+| ------------------------------------------ | ---------------------------------------------- | ----- |
+| 12 answers                                 | GPT-6.2 Sol, Gemini 4 Hydrogen with web search | $0.55 |
+| Reading and grouping claims, picking pages | Claude Haiku 5.5                               | $0.02 |
+| Checking 34 pages against 204 claims       | Claude Haiku 5.5, high effort                  | $0.44 |
 
-Checking costs about $0.008–0.011 a page, or $0.002–0.005 per claim with everything before it. The answers themselves cost more: about $0.2 a run with Claude Haiku standing in, and about $1 with GPT-6.2 Sol and Gemini 4 Hydrogen with web search.
+The fact check costs about $0.013 a page, or $0.002 a claim, and grows with claims times pages.
 
-## Develop
+## Known limits
 
-Requires Node 26 and pnpm (version pinned in `package.json`).
+- Text drawn only by JavaScript, PDFs and pages behind bot protection (G2, Reddit, Trustpilot) are not read.
+- A page covering several offers (agency and brand plans) can contradict a claim about the other one and raise a false Needs update. These are the eval's remaining misses.
+- When the brand's site is silent and other sites disagree, an AI error stays Inconclusive.
+- Answers come from the model APIs, not the ChatGPT or Gemini apps.
+
+## Skipped
+
+Of the bonus tasks only the cost per check is built. Not done: marking claims Accurate or Inaccurate, detecting opposite claims, "leans confirmed", and daily runs with a history per claim. Daily runs on purpose: about $1 a run, paid whether anyone reads it or not.
+
+## With another week
+
+- **A second look at Needs update:** one small call that sees both quotes and says whether they are about the same offer, to drop false flags.
+- **Check again:** check a run's pages again without paying for new answers, so a brand sees whether its fix landed.
+
+## Develop and test
+
+Requires Node 26 and pnpm.
 
 ```bash
 pnpm install
 cp .env.example .env
 docker compose up -d db
 pnpm db:migrate
-pnpm dev          # web app on http://localhost:3000
-pnpm dev:worker   # worker, restarts on file changes
+pnpm dev          # app on http://localhost:3000
+pnpm dev:worker   # worker
 ```
-
-After changing a `schema.ts`, run `pnpm db:generate` to create the SQL migration in `drizzle/`.
-
-## Check
 
 ```bash
 pnpm format:check && pnpm lint && pnpm typecheck
-pnpm test         # integration tests on a throwaway Postgres in Docker, fake models
-pnpm test:e2e     # starts its own docker compose stack on port 3100, with fake models and no keys
+pnpm test         # integration tests on a throwaway Postgres, fake models
+pnpm test:e2e     # its own docker compose stack on port 3100, fake models
+pnpm eval         # the labelled check eval, real model, about $0.04
 ```
-
-`pnpm eval` checks saved pages against hand-labelled verdicts with the real judge model. It needs `ANTHROPIC_API_KEY` and costs about $0.04 a run.
-
-## Decisions
-
-See [docs/decisions.md](docs/decisions.md).
-
-## Known limits
-
-- Pages are read as the server sends them: text that only JavaScript draws, PDFs and pages behind bot protection (G2, Reddit, Trustpilot) are not read.
-- A page that describes several offerings (plans for agencies next to plans for brands) can contradict a claim meant for one of them, and two such pages on the brand's site can raise a false Needs update.
-- When the brand's site says nothing about a fact, other sites decide, and reviews go out of date at different speeds. If they disagree the claim stays Inconclusive, so an AI error that some old reviews repeat is shown as unsettled, not as wrong. The fix on the brand's side is the same either way: state the fact on its own site.
-- A claim is one fact, so an answer that copies a pricing table becomes dozens of claims: one answer in the live run gave 76. Every page is checked against all of them, and a check took up to two minutes at 204 claims.
-- Answers come from the model APIs with web search, not from the ChatGPT or Gemini apps, which add their own instructions, memory and location.
-- No users or sign-in: anyone who can open the app can change every project.
-- Projects cannot be deleted, and their brand name and website cannot be changed.
-
-## Skipped
-
-Of the bonus tasks, only the cost per check is in the UI. Not done: marking a claim Accurate or Inaccurate, detecting opposite claims ("has a free plan" and "has no free plan" stay two claims, each with its own verdict), "leans confirmed" from related pages, and scheduled daily runs with a check history. Daily runs were skipped on purpose: each run costs about $1.5, and a brand manager who does not look every day would pay for runs nobody reads.
-
-## With another week
-
-- **Claim history across runs, and an Accurate or Inaccurate mark.** It would show whether a fix on the site reached the AI answers. Claims are worded differently in every run, so matching them needs one more model call per run.
-- **A second look at Needs update.** One small call that sees both disagreeing quotes with their page titles and addresses, and answers whether they are about the same offering. It costs a handful of calls per run.
-- **Check again.** A button that checks the run's pages again without paying for the answers again, after the brand has fixed its site.
-- **Read pages that need JavaScript**, only for brand pages that come back without the text the claims are about, such as prices drawn by a script.

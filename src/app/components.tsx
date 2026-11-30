@@ -197,6 +197,14 @@ export function Badge({ tone, children }: { tone: keyof typeof tones; children: 
   );
 }
 
+type NamedBadgeProps = { status: "pending" | "done" | "failed"; named: boolean };
+
+export function NamedBadge({ status, named }: NamedBadgeProps) {
+  if (status === "pending") return <Badge tone="neutral">Waiting</Badge>;
+  if (status === "failed") return <Badge tone="neutral">Failed</Badge>;
+  return named ? <Badge tone="green">Named</Badge> : <Badge tone="neutral">Not named</Badge>;
+}
+
 const modelDots = ["bg-emerald-600", "bg-blue-600"];
 
 export function ModelChip({ model }: { model: string }) {

@@ -45,3 +45,24 @@ export function visibility(runAnswers: Answer[], project: TrackedBrands) {
 }
 
 export type BrandVisibility = ReturnType<typeof visibility>[number];
+
+type PromptAnswer = Answer & Pick<typeof answers.$inferSelect, "promptText">;
+
+export function visibilityByPrompt(runAnswers: PromptAnswer[], project: TrackedBrands) {
+  const byPrompt = Map.groupBy(runAnswers, (answer) => answer.promptText);
+  return [...byPrompt].map(([prompt, promptAnswers]) => ({
+    prompt,
+    perModel: trackedModels.map((model) => {
+      const answer = promptAnswers.find((each) => each.trackedModel === model.id);
+      const text = answer?.text ?? "";
+      return {
+        model,
+        status: answer?.status ?? "pending",
+        named: namesBrand(text, project),
+        competitors: project.competitors.filter((competitor) => isNamed(text, competitor)),
+      };
+    }),
+  }));
+}
+
+export type PromptVisibility = ReturnType<typeof visibilityByPrompt>[number];

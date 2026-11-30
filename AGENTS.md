@@ -2,6 +2,7 @@
 
 - Write code that explains itself through names and structure. Add no comments that describe code or restate a decision. A comment is only for a quirk the code cannot be changed to make obvious.
 - Record decisions and trade-offs in [docs/decisions.md](docs/decisions.md), once. Not in comments, and not in README prose that restates the code.
+- Keep `README.md` short enough to skim: what the app does, results, how to run it, and only the key decisions, one line each. Detail belongs in `docs/decisions.md`.
 - Write Tailwind classes in the file that renders them. Share a look as a component, not as a class string. Use whole steps of the scale only. `lint/tailwind.js` enforces both.
 - Take types from where the data is defined: Drizzle schema, Zod schema, or a type the owning module exports next to its function. No `as`, `!` or `any`: parse outside data with Zod, prove a type with a type guard. `lint/types.js` enforces it.
 - Catch an error only where it can be handled. No defensive try/catch.
