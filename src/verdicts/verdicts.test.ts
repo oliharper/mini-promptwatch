@@ -13,6 +13,7 @@ import {
   getEvidence,
   judgeClaims,
   needsUpdate,
+  otherSitesDisagree,
   outcome,
   processCheckJob,
   processFailedCheckJob,
@@ -169,13 +170,18 @@ test("claims get their outcome from the brand's own pages first, brand pages tha
   });
 });
 
-test("other sites decide a claim only when the brand's pages settle nothing, and a mixed page settles nothing", () => {
+test("other sites decide a claim only when the brand's pages settle nothing and they agree, and a mixed page settles nothing", () => {
   const brand = (label: "Supports" | "Contradicts" | "Mixed") => ({ label, onBrandSite: true });
   const other = (label: "Supports" | "Contradicts") => ({ label, onBrandSite: false });
 
   expect(outcome([brand("Supports"), other("Contradicts")])).toBe("Confirmed");
   expect(outcome([brand("Mixed"), other("Contradicts")])).toBe("Conflicting");
   expect(outcome([brand("Mixed")])).toBe("Inconclusive");
-  expect(outcome([other("Supports"), other("Contradicts")])).toBe("Conflicting");
+  expect(outcome([other("Contradicts"), other("Contradicts")])).toBe("Conflicting");
+  expect(outcome([other("Supports"), other("Contradicts")])).toBe("Inconclusive");
+  expect(otherSitesDisagree([other("Supports"), other("Contradicts")])).toBe(true);
+  expect(otherSitesDisagree([brand("Supports"), other("Supports"), other("Contradicts")])).toBe(
+    false,
+  );
   expect(outcome([])).toBe("Inconclusive");
 });
