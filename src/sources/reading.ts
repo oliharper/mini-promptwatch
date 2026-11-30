@@ -100,4 +100,5 @@ function blockLines(root: Element) {
   return lines;
 }
 
-const squash = (text: string | null) => (text ?? "").replace(/\s+/g, " ").trim();
+const squash = (text: string | null) =>
+  (text ?? "").replaceAll("**", "").replace(/\s+/g, " ").trim();

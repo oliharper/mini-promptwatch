@@ -70,6 +70,7 @@ for (const { url, cost, missing, dropped } of checks) {
   console.log(
     `${url}  $${cost.usd.toFixed(4)}  left out ${missing.length} claims  dropped ${dropped.length} quotes`,
   );
+  for (const { claim, quote } of dropped) console.log(`    dropped for ${claim}: «${quote}»`);
 }
 
 const printQuotes = (quotes: (typeof verdicts)[number]["quotes"]) => {
