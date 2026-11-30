@@ -2,14 +2,14 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
 import { db, type Transaction } from "#db/client.ts";
 import { type Cost, recordCost } from "#costs/costs.ts";
-import { isNamed } from "#mentions/mentions.ts";
+import { namesBrand } from "#mentions/mentions.ts";
 import { queuePicking } from "#sources/sources.ts";
 import { projects } from "#projects/schema.ts";
 import { type DeadJob, getSender, isPermanent, lastError, type QueuedJob } from "#queue.ts";
 import { trackedModels } from "#runs/models.ts";
 import { answers, runs } from "#runs/schema.ts";
 import type { Extract, FoundClaim, Group } from "./models.ts";
-import { claimMentions, claims } from "./schema.ts";
+import { claims, statements } from "./schema.ts";
 
 export const EXTRACT_QUEUE = "extract-claims";
 export const FAILED_EXTRACT_QUEUE = "extract-claims-failed";
@@ -62,7 +62,7 @@ async function extractClaims(answerId: string, extract: Extract, abortSignal: Ab
       text: answers.text,
       trackedModel: answers.trackedModel,
       claimsStatus: answers.claimsStatus,
-      brand: projects.brandName,
+      brandName: projects.brandName,
       otherNames: projects.otherNames,
     })
     .from(answers)
@@ -72,12 +72,12 @@ async function extractClaims(answerId: string, extract: Extract, abortSignal: Ab
   if (answer.claimsStatus !== "pending") return;
 
   const text = answer.text ?? "";
-  const namesBrand = (text: string) => isNamed(text, answer.brand, ...answer.otherNames);
-  const extracted = namesBrand(text)
-    ? await extract({ text, trackedModel: answer.trackedModel }, answer.brand, abortSignal)
+  const extracted = namesBrand(text, answer)
+    ? await extract({ text, trackedModel: answer.trackedModel }, answer.brandName, abortSignal)
     : undefined;
   const found = extracted?.claims ?? [];
-  const isVerified = (claim: FoundClaim) => isQuoted(claim.quote, text) && namesBrand(claim.claim);
+  const isVerified = (claim: FoundClaim) =>
+    isQuoted(claim.quote, text) && namesBrand(claim.claim, answer);
   for (const claim of found.filter((claim) => !isVerified(claim))) {
     console.warn(`Dropped a claim of answer ${answerId}:`, claim);
   }
@@ -120,7 +120,7 @@ async function finishExtraction(
     if (!finished) return;
     if (found.length > 0) {
       await tx
-        .insert(claimMentions)
+        .insert(statements)
         .values(found.map(({ claim, quote }) => ({ answerId, text: claim, quote })));
     }
     await queueGroupingIfLast(tx, finished.runId);
@@ -156,36 +156,36 @@ async function groupClaims(runId: string, group: Group, abortSignal: AbortSignal
     .where(eq(runs.id, runId));
   if (run.claimsStatus !== "pending") return;
 
-  const mentions = await db
-    .select({ id: claimMentions.id, text: claimMentions.text })
-    .from(claimMentions)
-    .innerJoin(answers, eq(answers.id, claimMentions.answerId))
+  const runStatements = await db
+    .select({ id: statements.id, text: statements.text })
+    .from(statements)
+    .innerJoin(answers, eq(answers.id, statements.answerId))
     .where(eq(answers.runId, runId))
-    .orderBy(asc(claimMentions.id));
-  const texts = mentions.map((mention) => mention.text);
+    .orderBy(asc(statements.id));
+  const texts = runStatements.map((statement) => statement.text);
   const grouped = texts.length > 0 ? await group(texts, run.brand, abortSignal) : undefined;
 
   await db.transaction(async (tx) => {
     const [finished] = await tx
       .update(runs)
-      .set({ claimsStatus: "done", sourcesStatus: mentions.length > 0 ? "pending" : "done" })
+      .set({ claimsStatus: "done", sourcesStatus: runStatements.length > 0 ? "pending" : "done" })
       .where(and(eq(runs.id, runId), eq(runs.claimsStatus, "pending")))
       .returning({ id: runs.id });
     if (!finished) return;
     if (grouped) await recordCost(tx, runId, "grouping", grouped.cost);
-    if (mentions.length > 0) await queuePicking(tx, runId);
-    for (const indexes of everyClaimOnce(grouped?.groups ?? [], mentions.length)) {
-      const members = indexes.map((index) => mentions[index]);
+    if (runStatements.length > 0) await queuePicking(tx, runId);
+    for (const indexes of everyClaimOnce(grouped?.groups ?? [], runStatements.length)) {
+      const members = indexes.map((index) => runStatements[index]);
       const [claim] = await tx
         .insert(claims)
         .values({ runId, text: members[0].text })
         .returning({ id: claims.id });
       await tx
-        .update(claimMentions)
+        .update(statements)
         .set({ claimId: claim.id })
         .where(
           inArray(
-            claimMentions.id,
+            statements.id,
             members.map((member) => member.id),
           ),
         );
@@ -210,21 +210,21 @@ export async function getClaims(runId: string) {
     .select({
       claimId: claims.id,
       claim: claims.text,
-      mentionId: claimMentions.id,
-      answerId: claimMentions.answerId,
+      statementId: statements.id,
+      answerId: statements.answerId,
       trackedModel: answers.trackedModel,
       promptText: answers.promptText,
-      quote: claimMentions.quote,
+      quote: statements.quote,
     })
     .from(claims)
-    .innerJoin(claimMentions, eq(claimMentions.claimId, claims.id))
-    .innerJoin(answers, eq(answers.id, claimMentions.answerId))
+    .innerJoin(statements, eq(statements.claimId, claims.id))
+    .innerJoin(answers, eq(answers.id, statements.answerId))
     .where(eq(claims.runId, runId))
-    .orderBy(asc(claimMentions.id));
-  return [...Map.groupBy(rows, (row) => row.claimId).values()].map((mentions) => ({
-    id: mentions[0].claimId,
-    text: mentions[0].claim,
-    mentions,
+    .orderBy(asc(statements.id));
+  return [...Map.groupBy(rows, (row) => row.claimId).values()].map((claimStatements) => ({
+    id: claimStatements[0].claimId,
+    text: claimStatements[0].claim,
+    statements: claimStatements,
   }));
 }
 
@@ -232,17 +232,13 @@ export type RunClaim = Awaited<ReturnType<typeof getClaims>>[number];
 type Answer = Pick<typeof answers.$inferSelect, "trackedModel" | "claimsStatus">;
 
 export function countClaims(runClaims: RunClaim[], runAnswers: Answer[]) {
-  const checkedByModel = trackedModels.map(
-    (model) =>
-      runAnswers.filter(
-        (answer) => answer.trackedModel === model.id && answer.claimsStatus === "done",
-      ).length,
-  );
+  const read = runAnswers.filter((answer) => answer.claimsStatus === "done");
   const counted = runClaims.map((claim) => {
-    const perModel = trackedModels.map((model, index) => {
-      const mentions = claim.mentions.filter((mention) => mention.trackedModel === model.id);
-      const stated = new Set(mentions.map((mention) => mention.answerId));
-      return { stated: stated.size, checked: checkedByModel[index] };
+    const perModel = trackedModels.map((model) => {
+      const byModel = claim.statements.filter((statement) => statement.trackedModel === model.id);
+      const stated = new Set(byModel.map((statement) => statement.answerId));
+      const checked = read.filter((answer) => answer.trackedModel === model.id);
+      return { model, stated: stated.size, checked: checked.length };
     });
     const stated = perModel.reduce((sum, { stated }) => sum + stated, 0);
     return { ...claim, perModel, stated };

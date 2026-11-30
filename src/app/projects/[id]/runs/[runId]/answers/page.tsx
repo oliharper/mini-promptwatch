@@ -1,4 +1,4 @@
-import { isNamed } from "#mentions/mentions.ts";
+import { isNamed, namesBrand } from "#mentions/mentions.ts";
 import { Badge, Cell, ModelChip, Table, TextLink } from "#app/components.tsx";
 import { type LoadedRun, loadRun } from "#app/projects/[id]/runs/[runId]/load-run.ts";
 import { RunFrame } from "#app/projects/[id]/runs/[runId]/run-frame.tsx";
@@ -26,7 +26,7 @@ export default async function AnswersPage({
             answer={answer}
             loaded={loaded}
             claims={judged.filter((claim) =>
-              claim.mentions.some((mention) => mention.answerId === answer.id),
+              claim.statements.some((statement) => statement.answerId === answer.id),
             )}
           />
         ))}
@@ -51,7 +51,7 @@ function AnswerRow({ answer, loaded, claims }: AnswerRowProps) {
       <Cell>
         {answer.status !== "done" ? (
           <Badge tone="neutral">{answer.status === "pending" ? "Waiting" : "Failed"}</Badge>
-        ) : isNamed(text, project.brandName, ...project.otherNames) ? (
+        ) : namesBrand(text, project) ? (
           <Badge tone="green">Named</Badge>
         ) : (
           <Badge tone="neutral">Not named</Badge>

@@ -3,6 +3,7 @@ import { db } from "#db/client.ts";
 import { createProject } from "#projects/projects.ts";
 import { getSender } from "#queue.ts";
 import { fakeModel } from "#models.ts";
+import { trackedModels } from "#runs/models.ts";
 import { getRun, processFailedAnswerJob } from "#runs/runs.ts";
 import { answers, runs } from "#runs/schema.ts";
 import { PICK_QUEUE, type PickJob } from "#sources/sources.ts";
@@ -18,8 +19,9 @@ import {
 } from "./claims.ts";
 import { type Extract, extractWith, type FoundClaim, type Group, groupWith } from "./models.ts";
 
-const GPT = "openai/gpt-6.2-sol";
-const GEMINI = "google/gemini-4-hydrogen";
+const [gpt, gemini] = trackedModels;
+const GPT = gpt.id;
+const GEMINI = gemini.id;
 
 type AnswerRow = Pick<typeof answers.$inferInsert, "trackedModel" | "status" | "text">;
 
@@ -96,7 +98,9 @@ test("claims are kept with their quotes, unless the quote is not in the answer o
   await groupJob(runId, grouping([]));
 
   const claims = await getClaims(runId);
-  expect(claims.map(({ text, mentions }) => [text, mentions.map((m) => m.quote)])).toEqual([
+  expect(
+    claims.map(({ text, statements }) => [text, statements.map((statement) => statement.quote)]),
+  ).toEqual([
     ["Acme's Starter plan costs $10 per month.", ["Acme costs $10/month"]],
     ["Acme has a free trial.", ['has a "free" trial']],
   ]);
@@ -181,15 +185,15 @@ test("equal claims are grouped and counted once per answer for each model, and t
     {
       text: "Acme costs $10 per month.",
       perModel: [
-        { stated: 2, checked: 2 },
-        { stated: 0, checked: 1 },
+        { model: gpt, stated: 2, checked: 2 },
+        { model: gemini, stated: 0, checked: 1 },
       ],
     },
     {
       text: "Acme has an API.",
       perModel: [
-        { stated: 0, checked: 2 },
-        { stated: 1, checked: 1 },
+        { model: gpt, stated: 0, checked: 2 },
+        { model: gemini, stated: 1, checked: 1 },
       ],
     },
   ]);

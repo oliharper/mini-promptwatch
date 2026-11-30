@@ -1,10 +1,9 @@
 import { notFound } from "next/navigation";
-import { trackedModels } from "#runs/models.ts";
 import type { Label, SpeakingSource } from "#verdicts/verdicts.ts";
 import { Badge, Panel, TextLink } from "#app/components.tsx";
 import { type LoadedRun, loadRun } from "#app/projects/[id]/runs/[runId]/load-run.ts";
 import { RunFrame } from "#app/projects/[id]/runs/[runId]/run-frame.tsx";
-import { Mentions, OutcomeBadge, Quote } from "#app/projects/[id]/runs/[runId]/verdicts.tsx";
+import { OutcomeBadge, Quote, Statements } from "#app/projects/[id]/runs/[runId]/verdicts.tsx";
 
 export default async function ClaimPage({
   params,
@@ -34,10 +33,7 @@ export default async function ClaimPage({
           <p className="mt-2 text-neutral-500">
             Stated in{" "}
             {claim.perModel
-              .map(
-                ({ stated, checked }, index) =>
-                  `${stated} of ${checked} ${trackedModels[index].name} answers`,
-              )
+              .map(({ model, stated, checked }) => `${stated} of ${checked} ${model.name} answers`)
               .join(" · ")}
           </p>
         </section>
@@ -72,7 +68,7 @@ export default async function ClaimPage({
           </details>
         )}
         <Panel title="What the answers say">
-          <Mentions claim={claim} />
+          <Statements claim={claim} />
         </Panel>
       </div>
     </RunFrame>

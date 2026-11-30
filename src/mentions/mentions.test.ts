@@ -1,8 +1,10 @@
 import { expect, test } from "vitest";
+import { trackedModels } from "#runs/models.ts";
 import { isNamed, visibility } from "./mentions.ts";
 
-const GPT = "openai/gpt-6.2-sol";
-const GEMINI = "google/gemini-4-hydrogen";
+const [gpt, gemini] = trackedModels;
+const GPT = gpt.id;
+const GEMINI = gemini.id;
 
 test("a name matches in any case and with any single separator between its parts", () => {
   for (const text of ["Try OtterlyAI.", "Try Otterly.AI.", "Try otterly ai.", "Try Otterly-AI."]) {
@@ -40,22 +42,24 @@ test("visibility counts per model only the answers received, not failed or waiti
         { trackedModel: GEMINI, status: "done", text: "Use Acme Labs or Rival." },
         { trackedModel: GEMINI, status: "pending", text: null },
       ],
-      [{ name: "Acme Labs", otherNames: ["Acme"] }, { name: "Rival" }],
+      { brandName: "Acme Labs", otherNames: ["Acme"], competitors: ["Rival"] },
     ),
   ).toEqual([
     {
       name: "Acme Labs",
       perModel: [
-        { named: 1, answered: 2 },
-        { named: 1, answered: 1 },
+        { model: gpt, named: 1, answered: 2 },
+        { model: gemini, named: 1, answered: 1 },
       ],
+      total: { named: 2, answered: 3 },
     },
     {
       name: "Rival",
       perModel: [
-        { named: 0, answered: 2 },
-        { named: 1, answered: 1 },
+        { model: gpt, named: 0, answered: 2 },
+        { model: gemini, named: 1, answered: 1 },
       ],
+      total: { named: 1, answered: 3 },
     },
   ]);
 });

@@ -3,13 +3,8 @@ import savedPages from "#sources/fake-sources.json" with { type: "json" };
 import { pageResult } from "#sources/reading.ts";
 import { isOnSite } from "#sources/site.ts";
 import { judgeModel, judgeWith } from "#verdicts/models.ts";
-import {
-  brandPagesDisagree,
-  type Label,
-  outcome,
-  readCheck,
-  sourceLabel,
-} from "#verdicts/verdicts.ts";
+import { readCheck } from "#verdicts/check.ts";
+import { brandPagesDisagree, type Label, outcome, sourceLabel } from "#verdicts/verdicts.ts";
 import labelled from "./judge-cases.json" with { type: "json" };
 
 const label = z.enum(["Supports", "Contradicts", "Mixed", "Nothing relevant"]);

@@ -1,13 +1,13 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { fromDrizzle } from "pg-boss";
-import { claimMentions, claims } from "#claims/schema.ts";
+import { claims, statements } from "#claims/schema.ts";
 import { recordCost } from "#costs/costs.ts";
 import { db, type Transaction } from "#db/client.ts";
-import { isNamed } from "#mentions/mentions.ts";
+import { namesBrand } from "#mentions/mentions.ts";
 import { projects } from "#projects/schema.ts";
 import { type DeadJob, getSender, isPermanent, lastError, type QueuedJob } from "#queue.ts";
 import { answers, runs } from "#runs/schema.ts";
-import { queueCheck } from "#verdicts/verdicts.ts";
+import { queueCheck } from "#verdicts/check.ts";
 import type { FindCandidates, PickSources, Read } from "./models.ts";
 import { sources } from "./schema.ts";
 import { isOnSite, normalizeUrl } from "./site.ts";
@@ -112,7 +112,7 @@ async function citedUrls(runId: string) {
   const withClaims = await db
     .selectDistinct({ id: answers.id, citations: answers.citations })
     .from(answers)
-    .innerJoin(claimMentions, eq(claimMentions.answerId, answers.id))
+    .innerJoin(statements, eq(statements.answerId, answers.id))
     .where(eq(answers.runId, runId));
   const urls = withClaims.flatMap((answer) =>
     (answer.citations ?? []).map((citation) => normalizeUrl(citation.url)),
@@ -125,7 +125,7 @@ export async function processReadJob(job: QueuedJob<ReadJob>, read: Read) {
     .select({
       url: sources.url,
       status: sources.status,
-      brand: projects.brandName,
+      brandName: projects.brandName,
       otherNames: projects.otherNames,
       website: projects.websiteUrl,
     })
@@ -138,8 +138,7 @@ export async function processReadJob(job: QueuedJob<ReadJob>, read: Read) {
   const result = await read(source.url, job.signal);
   const isWorthChecking =
     result.status === "read" &&
-    (isOnSite(result.finalUrl, source.website) ||
-      isNamed(result.text, source.brand, ...source.otherNames));
+    (isOnSite(result.finalUrl, source.website) || namesBrand(result.text, source));
   await finishReading(job.data.sourceId, result, isWorthChecking);
 }
 

@@ -17,12 +17,8 @@ export default async function RunOverviewPage({
   const loaded = await loadRun(id, runId);
   const { project, run, judged } = loaded;
   const costs = await getCosts(runId);
-  const brands = [
-    { name: project.brandName, otherNames: project.otherNames },
-    ...project.competitors.map((name) => ({ name })),
-  ];
-  const [own, ...competitors] = visibility(run.answers, brands);
-  const ranked = [own, ...competitors.toSorted((a, b) => named(b) - named(a))];
+  const [own, ...competitors] = visibility(run.answers, project);
+  const ranked = [own, ...competitors.toSorted((a, b) => b.total.named - a.total.named)];
   const runAccuracy = accuracy(judged);
   const flags = needsUpdate(judged);
   const flaggedPages = new Set(flags.flatMap(({ pages }) => pages.map((page) => page.id)));
@@ -43,8 +39,8 @@ export default async function RunOverviewPage({
       <Stats label="Summary">
         <Stat
           label="Visibility"
-          value={percent(named(own), answered(own))}
-          note={`${project.brandName} named in ${named(own)} of ${answered(own)} answers`}
+          value={percent(own.total.named, own.total.answered)}
+          note={`${project.brandName} named in ${own.total.named} of ${own.total.answered} answers`}
         />
         <Stat
           label="Accuracy"
@@ -108,11 +104,6 @@ export default async function RunOverviewPage({
   );
 }
 
-const named = (brand: BrandVisibility) =>
-  brand.perModel.reduce((sum, model) => sum + model.named, 0);
-const answered = (brand: BrandVisibility) =>
-  brand.perModel.reduce((sum, model) => sum + model.answered, 0);
-
 function percent(part: number, whole: number) {
   return whole === 0 ? "–" : width(part, whole);
 }
@@ -149,18 +140,18 @@ function BrandBars({ brands }: { brands: BrandVisibility[] }) {
                   {brand.name}
                 </span>
               </th>
-              {brand.perModel.map((model, modelIndex) => (
-                <td key={trackedModels[modelIndex].id} className="py-3 pr-4">
+              {brand.perModel.map(({ model, named, answered }) => (
+                <td key={model.id} className="py-3 pr-4">
                   <span className="flex items-center gap-2 whitespace-nowrap">
                     <span className="h-2 w-24 rounded-full bg-neutral-100">
                       <span
                         className={`block h-2 rounded-full ${color}`}
-                        style={{ width: width(model.named, model.answered) }}
+                        style={{ width: width(named, answered) }}
                       />
                     </span>
-                    {model.answered === 0
+                    {answered === 0
                       ? "No answers"
-                      : `${percent(model.named, model.answered)} · ${model.named} of ${model.answered}`}
+                      : `${percent(named, answered)} · ${named} of ${answered}`}
                   </span>
                 </td>
               ))}
@@ -175,10 +166,10 @@ function BrandBars({ brands }: { brands: BrandVisibility[] }) {
 function AccuracyByModel({ accuracy: { perModel } }: { accuracy: Accuracy }) {
   return (
     <ul className="grid gap-4">
-      {perModel.map(({ stated, confirmed, inconclusive, conflicting }, index) => (
-        <li key={trackedModels[index].id} aria-label={trackedModels[index].name}>
+      {perModel.map(({ model, stated, confirmed, inconclusive, conflicting }) => (
+        <li key={model.id} aria-label={model.name}>
           <p className="flex items-center justify-between">
-            <ModelChip model={trackedModels[index].id} />
+            <ModelChip model={model.id} />
             <span className="font-semibold">{percent(confirmed, stated)}</span>
           </p>
           <span className="mt-2 flex h-2 overflow-hidden rounded-full bg-neutral-100">

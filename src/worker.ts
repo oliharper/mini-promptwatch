@@ -43,7 +43,7 @@ import {
   FAILED_CHECK_QUEUE,
   processCheckJob,
   processFailedCheckJob,
-} from "#verdicts/verdicts.ts";
+} from "#verdicts/check.ts";
 
 const mode = z.enum(MODES).default("fake").parse(process.env.MODELS);
 const { extract, group } = claimSteps(mode);

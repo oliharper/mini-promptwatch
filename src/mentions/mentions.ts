@@ -1,4 +1,5 @@
 import { trackedModels } from "#runs/models.ts";
+import type { projects } from "#projects/schema.ts";
 import type { answers } from "#runs/schema.ts";
 
 const LINKS = /\[[^\]]*\]\([^)]*\)|https?:\/\/\S+/g;
@@ -13,21 +14,34 @@ function namePattern(name: string) {
   return new RegExp(`(?<![\\p{L}\\p{N}])${parts.join("[^\\p{L}\\p{N}]?")}(?![\\p{L}\\p{N}])`, "iu");
 }
 
-type Brand = { name: string; otherNames?: string[] };
+export function namesBrand(text: string, { brandName, otherNames }: BrandNames) {
+  return isNamed(text, brandName, ...otherNames);
+}
+
+type BrandNames = Pick<typeof projects.$inferSelect, "brandName" | "otherNames">;
+
+type TrackedBrands = BrandNames & Pick<typeof projects.$inferSelect, "competitors">;
 
 type Answer = Pick<typeof answers.$inferSelect, "trackedModel" | "status" | "text">;
 
-export function visibility(runAnswers: Answer[], brands: Brand[]) {
-  const answeredByModel = trackedModels.map((model) =>
-    runAnswers.filter((answer) => answer.trackedModel === model.id && answer.status === "done"),
-  );
-  return brands.map(({ name, otherNames = [] }) => ({
-    name,
-    perModel: answeredByModel.map((answered) => ({
-      named: answered.filter((answer) => isNamed(answer.text ?? "", name, ...otherNames)).length,
-      answered: answered.length,
-    })),
-  }));
+export function visibility(runAnswers: Answer[], project: TrackedBrands) {
+  const brands = [
+    { name: project.brandName, names: [project.brandName, ...project.otherNames] },
+    ...project.competitors.map((name) => ({ name, names: [name] })),
+  ];
+  const received = runAnswers.filter((answer) => answer.status === "done");
+  return brands.map(({ name, names }) => {
+    const perModel = trackedModels.map((model) => {
+      const answered = received.filter((answer) => answer.trackedModel === model.id);
+      const named = answered.filter((answer) => isNamed(answer.text ?? "", ...names));
+      return { model, named: named.length, answered: answered.length };
+    });
+    const total = {
+      named: perModel.reduce((sum, { named }) => sum + named, 0),
+      answered: perModel.reduce((sum, { answered }) => sum + answered, 0),
+    };
+    return { name, perModel, total };
+  });
 }
 
 export type BrandVisibility = ReturnType<typeof visibility>[number];

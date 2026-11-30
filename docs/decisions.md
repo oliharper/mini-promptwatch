@@ -235,6 +235,13 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 - **Chose:** what more than one feature uses to call a model sits in `src/models.ts`: the modes (`fake`, `claude`, `live`), the internal model that reads claims and picks pages, and the fake model for tests and fake mode. Each feature's `models.ts` keeps its own instructions and steps; `src/runs/models.ts` keeps the tracked models. Whether a page is on the brand's site is decided by `getSources`, so the run page and later checks read the same answer.
 - **Costs:** one more top-level file.
 
+## Each step queues the next one itself
+
+- **Chose:** a step ends in one transaction that stores its result and queues the next step through a function of the next feature: `runs.ts` calls `queueExtraction`, `claims.ts` calls `queuePicking`, `sources.ts` calls `queueCheck`. A schema refers back to earlier steps' tables, and a call goes forward to the next step, so neighbouring features know each other in both directions. A step's status is a column on the row it is about (`runs.claimsStatus`, `answers.claimsStatus`, `sources.checkStatus`), declared with that row's table and written by the step. A step's checking job is in `<feature>/<step>.ts` when the feature also has rules computed at read time, so `verdicts/check.ts` writes quotes and `verdicts/verdicts.ts` turns them into verdicts.
+- **Turned down:** the worker passing each step its next step as a function, so features import only backwards and the order sits in one place: the reader of `runs.ts` would see `next(tx, id)` and have to open the worker to learn what comes after an answer. Status enums in each feature's schema: the schemas would import each other in a circle. A table of step statuses per run: a migration and a join on every read, for the declaration to sit in another file.
+- **Costs:** changing the order of the steps means editing the features on both sides; `claims.ts` decides whether there are pages to choose (`sourcesStatus` is done when no answer states a claim).
+- **Revisit when:** a step becomes optional or its order changes per project, or a second consumer needs to know an answer is done; then a step publishes an event and the next one subscribes.
+
 ## Each page is checked in one call for all the run's claims
 
 - **Chose:** once a page is read, the same transaction queues one job that checks it against all of the run's claims, eight pages at a time, with the retries and dead letter queue of reading. A page on another site that never names the brand is not checked and costs nothing; every page on the brand's site is checked. The model quotes the page and gives each quote a stance; the code keeps a quote only if the page's text contains it exactly, and drops quotes for claims that do not exist.
@@ -250,7 +257,7 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 ## Pages are checked by Claude Haiku 5.5 at high effort
 
-- **Chose:** `judgeModel` in `src/models.ts`, with "Think the problem through before you answer." like the other prompts. The instructions say that a page may describe several offerings (plans for agencies next to plans for brands) and that a passage contradicts a claim only about the same offering. Compared one request at a time on Peec AI's pricing page against 24 claims from the fake answers:
+- **Chose:** `judgeModel` in `src/verdicts/models.ts`, with "Think the problem through before you answer." like the other prompts. The instructions say that a page may describe several offerings (plans for agencies next to plans for brands) and that a passage contradicts a claim only about the same offering. Compared one request at a time on Peec AI's pricing page against 24 claims from the fake answers:
 
   |                  | Haiku medium | Haiku high | Sonnet medium | Opus medium |
   | ---------------- | ------------ | ---------- | ------------- | ----------- |
