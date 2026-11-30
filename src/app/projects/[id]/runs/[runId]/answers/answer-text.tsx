@@ -42,10 +42,13 @@ export function AnswerText({ text }: { text: string }) {
 }
 
 export function AnswerLine({ text }: { text: string }) {
-  const line = text.split("\n").find((part) => part.trim() !== "") ?? "";
+  return <PlainText text={text.split("\n").find((line) => line.trim() !== "") ?? ""} />;
+}
+
+export function PlainText({ text }: { text: string }) {
   return (
     <Markdown allowedElements={[]} unwrapDisallowed>
-      {line}
+      {text}
     </Markdown>
   );
 }

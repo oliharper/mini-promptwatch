@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { Label, Outcome, SpeakingSource } from "#verdicts/verdicts.ts";
 import { Badge, ModelChip, TextLink } from "#app/components.tsx";
 import { type LoadedRun, loadRun } from "#app/projects/[id]/runs/[runId]/load-run.ts";
+import { PlainText } from "#app/projects/[id]/runs/[runId]/answers/answer-text.tsx";
 import { RunFrame } from "#app/projects/[id]/runs/[runId]/run-frame.tsx";
 import { OutcomeBadge, pageName, PageTag } from "#app/projects/[id]/runs/[runId]/verdicts.tsx";
 
@@ -61,7 +62,9 @@ function Comparison({ loaded, claim }: { loaded: LoadedRun; claim: JudgedClaim }
           <p className="text-xs font-medium text-neutral-500 uppercase">What the AI said</p>
           {first && (
             <>
-              <p className="mt-3 text-lg">“{first.quote}”</p>
+              <p className="mt-3 text-lg">
+                “<PlainText text={first.quote} />”
+              </p>
               <p className="mt-3 flex items-center gap-2 text-neutral-500">
                 <ModelChip model={first.trackedModel} /> asked “{first.promptText}”
               </p>
@@ -76,7 +79,9 @@ function Comparison({ loaded, claim }: { loaded: LoadedRun; claim: JudgedClaim }
                 {more.map((statement) => (
                   <li key={statement.statementId} className="flex items-start gap-2">
                     <ModelChip model={statement.trackedModel} />
-                    <q>{statement.quote}</q>
+                    <q>
+                      <PlainText text={statement.quote} />
+                    </q>
                   </li>
                 ))}
               </ul>

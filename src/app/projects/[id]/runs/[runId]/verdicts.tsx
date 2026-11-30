@@ -4,6 +4,7 @@ import { trackedModels } from "#runs/models.ts";
 import type { Source } from "#sources/sources.ts";
 import type { Flag, JudgedClaim, Outcome } from "#verdicts/verdicts.ts";
 import { Badge, Cell, ModelChip, Table, TextLink } from "#app/components.tsx";
+import { PlainText } from "./answers/answer-text.tsx";
 import type { LoadedRun } from "./load-run.ts";
 
 const outcomeTones: Record<Outcome, ComponentProps<typeof Badge>["tone"]> = {
@@ -95,7 +96,9 @@ function Statements({ claim }: { claim: JudgedClaim<CountedClaim> }) {
         <li key={statement.statementId} className="flex items-start gap-2">
           <ModelChip model={statement.trackedModel} />
           <span>
-            <q className="text-neutral-700 italic">{statement.quote}</q>
+            <q className="text-neutral-700 italic">
+              <PlainText text={statement.quote} />
+            </q>
             <span className="block text-xs text-neutral-500">{statement.promptText}</span>
           </span>
         </li>
