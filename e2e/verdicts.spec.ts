@@ -19,13 +19,15 @@ test("a run checks its claims against the pages, with an outcome per claim, quot
     /\d+ confirmed · \d+ inconclusive · \d+ conflicting, of \d+ statements/,
   );
 
-  await expect(
-    page
-      .getByRole("region", { name: "Needs update" })
-      .getByRole("listitem")
-      .filter({ hasText: /^Pages disagree/ })
-      .getByRole("link", { name: "Peec AI's Starter plan includes 3 AI models." }),
-  ).toBeVisible();
+  const saysNo = page.getByRole("region", { name: "Says no" });
+  const flag = page
+    .getByRole("region", { name: "Needs update" })
+    .getByRole("article")
+    .filter({ has: saysNo.filter({ hasText: "peec.ai/ai-instructions" }) });
+  await expect(flag.getByRole("region", { name: "Says no" })).toContainText(
+    "“All tiers cover ChatGPT",
+  );
+  await expect(flag.getByRole("region", { name: "Says yes" })).toContainText("peec.ai/pricing");
 
   await page.getByRole("link", { name: /^Sources/ }).click();
   await expect(page.getByRole("table", { name: "Cost" }).getByRole("rowheader")).toHaveText([
@@ -53,11 +55,12 @@ test("a run checks its claims against the pages, with an outcome per claim, quot
     "Peec AI's site contradicts this.",
   );
   const instructionsPage = page
-    .getByRole("region", { name: "What Peec AI's site says" })
-    .getByRole("article", { name: "AI Instructions for Peec AI" });
-  await expect(instructionsPage).toContainText("Contradicts: All tiers cover ChatGPT");
+    .getByRole("region", { name: "Peec AI's site" })
+    .getByRole("link", { name: /peec\.ai\/ai-instructions/ });
+  await expect(instructionsPage).toContainText("Contradicts");
+  await expect(instructionsPage).toContainText("“All tiers cover ChatGPT");
 
-  await instructionsPage.getByRole("link", { name: "Check on the page" }).first().click();
+  await instructionsPage.click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Peec AI offers Perplexity only through add-ons or Enterprise tiers.",
   );

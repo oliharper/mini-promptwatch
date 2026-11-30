@@ -28,6 +28,8 @@ test("a run shows how often each model names the brand and its competitors, and 
   await expect(answer("GPT-6.2 Sol").getByRole("cell").nth(3)).toHaveText("Otterly.AI, Peec AI");
   await answer("GPT-6.2 Sol").locator("summary").click();
   await expect(answer("GPT-6.2 Sol").getByText("Answered by fake")).toBeVisible();
+  await expect(answer("GPT-6.2 Sol").getByRole("columnheader", { name: "Tool" })).toBeVisible();
+  await expect(answer("GPT-6.2 Sol")).not.toContainText("**");
   await expect(answer("GPT-6.2 Sol").getByRole("link", { name: /peec/ }).first()).toBeVisible();
 
   await page.getByRole("link", { name: "Settings" }).click();

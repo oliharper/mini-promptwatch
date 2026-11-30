@@ -2,6 +2,8 @@ import { isNamed, namesBrand } from "#mentions/mentions.ts";
 import { Badge, Cell, ModelChip, Table, TextLink } from "#app/components.tsx";
 import { type LoadedRun, loadRun } from "#app/projects/[id]/runs/[runId]/load-run.ts";
 import { RunFrame } from "#app/projects/[id]/runs/[runId]/run-frame.tsx";
+import { OutcomeBadge, siteName } from "#app/projects/[id]/runs/[runId]/verdicts.tsx";
+import { AnswerLine, AnswerText } from "./answer-text.tsx";
 
 export default async function AnswersPage({
   params,
@@ -63,18 +65,25 @@ function AnswerRow({ answer, loaded, claims }: AnswerRowProps) {
         {answer.status === "failed" && <p className="text-red-700">Failed: {answer.error}</p>}
         {answer.status === "done" && (
           <details>
-            <summary className="max-w-lg cursor-pointer truncate">{firstLine(text)}</summary>
-            <p className="mt-2 whitespace-pre-wrap">{text}</p>
-            <p className="mt-2 text-xs text-neutral-500">Answered by {answer.answeredBy}</p>
+            <summary className="max-w-lg cursor-pointer truncate">
+              <AnswerLine text={text} />
+            </summary>
+            <div className="mt-3">
+              <AnswerText text={text} />
+            </div>
+            <p className="mt-3 text-xs text-neutral-500">Answered by {answer.answeredBy}</p>
             {answer.claimsStatus === "failed" && (
               <p className="mt-2 text-red-700">Claims failed: {answer.claimsError}</p>
             )}
             {claims.length > 0 && (
               <>
-                <h3 className="mt-3 font-medium">Claims about {project.brandName}</h3>
-                <ul className="mt-1 grid gap-1">
+                <h3 className="mt-4 border-t border-neutral-100 pt-3 font-medium">
+                  Claims about {project.brandName}
+                </h3>
+                <ul className="mt-2 grid gap-2">
                   {claims.map((claim) => (
-                    <li key={claim.id}>
+                    <li key={claim.id} className="flex items-center gap-2">
+                      {!loaded.isChecking && <OutcomeBadge outcome={claim.outcome} />}
                       <TextLink href={`${loaded.href}/claims/${claim.id}`}>{claim.text}</TextLink>
                     </li>
                   ))}
@@ -82,16 +91,14 @@ function AnswerRow({ answer, loaded, claims }: AnswerRowProps) {
               </>
             )}
             {answer.citations?.length ? (
-              <>
-                <h3 className="mt-3 font-medium">Cited pages</h3>
-                <ul className="mt-1 grid gap-1 break-all">
-                  {answer.citations.map((citation) => (
-                    <li key={citation.url}>
-                      <TextLink href={citation.url}>{citation.url}</TextLink>
-                    </li>
-                  ))}
-                </ul>
-              </>
+              <p className="mt-3 flex flex-wrap gap-x-2 text-xs text-neutral-500">
+                Cited:
+                {answer.citations.map((citation) => (
+                  <TextLink key={citation.url} href={citation.url}>
+                    {siteName(citation.url)}
+                  </TextLink>
+                ))}
+              </p>
             ) : null}
           </details>
         )}
@@ -106,8 +113,4 @@ function AnswerRow({ answer, loaded, claims }: AnswerRowProps) {
       <Cell>{answer.citations?.length ?? 0}</Cell>
     </tr>
   );
-}
-
-function firstLine(text: string) {
-  return text.split("\n").find((line) => line.trim() !== "") ?? "";
 }
