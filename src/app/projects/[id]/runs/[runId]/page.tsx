@@ -93,7 +93,7 @@ export default async function RunPage({ params }: PageProps<"/projects/[id]/runs
           <h2 className="mt-8 text-xl font-bold">Accuracy</h2>
           <p className="mb-4 text-neutral-500">
             Share of the claims each model states as fact that the pages confirm. A claim counts
-            once for each answer that states it; unsure statements are not counted.
+            once for each answer that states it.
             {isChecking && " The pages are still being checked, so this may change."}
           </p>
           <AccuracyTable accuracy={accuracy(judged)} />
@@ -178,8 +178,8 @@ function Claims({ run, judged, isChecking, brand, quoteHref }: ClaimsProps) {
     <>
       <p className="mb-4 text-neutral-500">
         Facts about {brand} that the answers state, and how many answers of each model state each
-        one, out of the answers checked for claims. An answer is unsure when it presents the fact as
-        uncertain, disputed or out of date. A claim is confirmed or conflicting by what {brand}
+        one, out of the answers checked for claims. A claim is confirmed or conflicting by what{" "}
+        {brand}
         &apos;s own pages say about it, or by other sites when its own pages settle nothing. Open a
         claim to see where each answer says it and what each page says.
       </p>
@@ -243,7 +243,6 @@ function ClaimTable({ claims, quoteHref, label }: ClaimTableProps) {
                       </blockquote>
                       <p className="text-neutral-500">
                         {modelName(mention.trackedModel)} · {mention.promptText}
-                        {mention.unsure && " · unsure"}
                       </p>
                     </li>
                   ))}
@@ -255,10 +254,9 @@ function ClaimTable({ claims, quoteHref, label }: ClaimTableProps) {
                 />
               </details>
             </td>
-            {claim.perModel.map(({ stated, unsure, checked }, index) => (
+            {claim.perModel.map(({ stated, checked }, index) => (
               <td key={trackedModels[index].id} className="px-4 py-2 whitespace-nowrap">
                 {stated} of {checked}
-                {unsure > 0 && ` · ${unsure} unsure`}
               </td>
             ))}
           </tr>

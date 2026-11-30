@@ -1,0 +1,1 @@
+ALTER TABLE "claim_mentions" DROP COLUMN "unsure";

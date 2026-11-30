@@ -5,7 +5,7 @@ import { type InternalModel, internalModel, type Mode } from "#models.ts";
 import savedClaims from "./fake-claims.json" with { type: "json" };
 
 const foundClaims = z.object({
-  claims: z.array(z.object({ claim: z.string(), quote: z.string(), unsure: z.boolean() })),
+  claims: z.array(z.object({ claim: z.string(), quote: z.string() })),
 });
 
 export type FoundClaim = z.infer<typeof foundClaims>["claims"][number];
@@ -88,10 +88,8 @@ The answer may be prose, analysis, a list or a table. A fact counts wherever the
 Each claim gets one verdict from the website, confirmed or contradicted, and a claim that holds two facts cannot get one when one part is right and the other wrong. So each claim:
 - states exactly one fact with one value: split wherever one part could be true while the other is false. Where the answer lists several items, such as features, products or places, write one claim per item: "the standing desk costs €489 and comes in four colours" is two claims, and "ships to France, Spain and Italy" is three. Keep together what is only true or false as a whole, such as "delivery is free on orders over €100";
 - is read later without the answer, next to claims from other answers, so it names ${brand} and keeps a condition only when the fact would be wrong without it, such as which product or plan it is about, or the billing period when the answer gives different prices for each; it leaves out other qualifiers;
-- says only what the answer states; something it only implies, such as a feature guessed from who a product suits, is left out, not marked unsure;
+- says only what the answer states; something it only implies, such as a feature guessed from who a product suits, is left out;
 - is one short, plain sentence in your own words, however the answer is written, and states the fact plainly even when the answer is unsure of it.
-
-Set \`unsure\` to true when the answer presents the fact as uncertain, disputed or out of date, such as "one review says there is a free trial", so that ${brand} sees it as a doubt rather than a statement; otherwise set it to false.
 
 For each claim, copy as \`quote\` the shortest passage of the answer that states the fact, in whole words, character for character, including any markdown. It is checked against the answer and shown as the claim's source.
 

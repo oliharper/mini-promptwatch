@@ -5,17 +5,18 @@ import { type Cost, costOf, FREE } from "#costs/costs.ts";
 import { type InternalModel, type Mode } from "#models.ts";
 import savedEvidence from "./fake-evidence.json" with { type: "json" };
 
-const quotedEvidence = z.object({
-  evidence: z.array(
+const stance = z.enum(["supports", "contradicts", "related"]);
+
+const checkedClaims = z.object({
+  claims: z.array(
     z.object({
       claim: z.number().int(),
-      quote: z.string(),
-      stance: z.enum(["supports", "contradicts", "related"]),
+      quotes: z.array(z.object({ quote: z.string(), stance })),
     }),
   ),
 });
 
-export type Quoted = z.infer<typeof quotedEvidence>["evidence"][number];
+export type Checked = z.infer<typeof checkedClaims>["claims"][number];
 
 export type Page = { url: string; title: string | null; text: string };
 
@@ -24,7 +25,7 @@ export type Judge = (
   page: Page,
   brand: string,
   abortSignal: AbortSignal,
-) => Promise<{ evidence: Quoted[]; cost: Cost }>;
+) => Promise<{ claims: Checked[]; cost: Cost }>;
 
 export const judgeModel: InternalModel = {
   model: anthropic("claude-haiku-5-5"),
@@ -49,27 +50,25 @@ export function judgeWith(settings: InternalModel): Judge {
         "",
         page.text,
       ].join("\n"),
-      output: Output.object({ schema: quotedEvidence }),
+      output: Output.object({ schema: checkedClaims }),
       maxRetries: 0,
       abortSignal,
     });
-    return { evidence: result.output.evidence, cost: costOf(result) };
+    return { claims: result.output.claims, cost: costOf(result) };
   };
 }
 
-const savedQuote = z.object({
-  claim: z.string(),
-  quote: z.string(),
-  stance: z.enum(["supports", "contradicts", "related"]),
-});
+const savedQuote = z.object({ claim: z.string(), quote: z.string(), stance });
 
 const saved = z.record(z.string(), z.array(savedQuote)).parse(savedEvidence);
 
 const fakeJudge: Judge = async (claims, page) => ({
-  evidence: (saved[page.url] ?? []).flatMap(({ claim, ...quoted }) => {
-    const index = claims.indexOf(claim);
-    return index === -1 ? [] : [{ claim: index, ...quoted }];
-  }),
+  claims: claims.map((text, claim) => ({
+    claim,
+    quotes: (saved[page.url] ?? [])
+      .filter((quoted) => quoted.claim === text)
+      .map(({ quote, stance }) => ({ quote, stance })),
+  })),
   cost: FREE,
 });
 
@@ -87,6 +86,6 @@ A page may describe several offerings, such as plans for different kinds of cust
 
 Each quote is shown to a person next to the claim, so it must let them see the subject and the value together: "Desk Pro €489", not "€489". Quote the shortest passage that does this, in whole words, copied character for character from a single line of the page. When the page puts the subject and the value on different lines, such as a product named in a table's header and its price in a row below, quote both lines, each with the claim's stance. Code checks every quote against the page and discards any that it does not find, and only quotes that pass count toward a verdict. Give at most three quotes per claim, the clearest first.
 
-Leave out the claims the page does not speak to. If it speaks to none, return an empty list.
+Return every claim number, each with its quotes; a claim the page does not speak to gets an empty list. Code checks that every number is there, and a missing one means the page has to be checked again.
 
 Think the problem through before you answer.`;

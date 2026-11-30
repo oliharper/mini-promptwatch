@@ -87,11 +87,10 @@ test("claims are kept with their quotes, unless the quote is not in the answer o
       {
         claim: "Acme's Starter plan costs $10 per month.",
         quote: "Acme costs $10/month",
-        unsure: false,
       },
-      { claim: "Acme has a free trial.", quote: 'has a "free" trial', unsure: false },
-      { claim: "Acme has an API.", quote: "Acme has an API", unsure: false },
-      { claim: "The Starter plan includes 5 seats.", quote: "on the Starter plan", unsure: false },
+      { claim: "Acme has a free trial.", quote: 'has a "free" trial' },
+      { claim: "Acme has an API.", quote: "Acme has an API" },
+      { claim: "The Starter plan includes 5 seats.", quote: "on the Starter plan" },
     ]),
   );
   await groupJob(runId, grouping([]));
@@ -125,7 +124,7 @@ test("an answer and a claim that use only another name of the brand count as nam
 
   await extractJob(
     answerIds[0],
-    extracting([{ claim: "Acme costs $10.", quote: "Acme costs $10.", unsure: false }]),
+    extracting([{ claim: "Acme costs $10.", quote: "Acme costs $10." }]),
   );
   await groupJob(runId, grouping([]));
 
@@ -139,9 +138,7 @@ test("grouping is queued once, after the last answer's claims, and a failed answ
     { trackedModel: GPT, status: "pending", text: null },
     answered(GEMINI, "Acme costs $10."),
   );
-  const extract = extracting([
-    { claim: "Acme costs $10.", quote: "Acme costs $10.", unsure: false },
-  ]);
+  const extract = extracting([{ claim: "Acme costs $10.", quote: "Acme costs $10." }]);
 
   await extractJob(answerIds[0], extract);
   await processFailedAnswerJob({ data: { answerId: answerIds[2] }, sourceOutput: null });
@@ -153,7 +150,7 @@ test("grouping is queued once, after the last answer's claims, and a failed answ
   expect(await groupingJobs(runId)).toHaveLength(1);
 });
 
-test("equal claims are grouped and counted once per answer for each model, as unsure only when the answer is never sure of it, and their pages are picked next", async () => {
+test("equal claims are grouped and counted once per answer for each model, and their pages are picked next", async () => {
   const { projectId, runId, answerIds } = await runWith(
     answered(GPT, "Acme costs $10. Acme costs $10 a month."),
     answered(GPT, "Acme costs $10 per month."),
@@ -162,19 +159,17 @@ test("equal claims are grouped and counted once per answer for each model, as un
   await extractJob(
     answerIds[0],
     extracting([
-      { claim: "Acme costs $10 per month.", quote: "Acme costs $10.", unsure: false },
-      { claim: "Acme costs $10 a month.", quote: "Acme costs $10 a month.", unsure: true },
+      { claim: "Acme costs $10 per month.", quote: "Acme costs $10." },
+      { claim: "Acme costs $10 a month.", quote: "Acme costs $10 a month." },
     ]),
   );
   await extractJob(
     answerIds[1],
-    extracting([
-      { claim: "Acme costs $10 monthly.", quote: "Acme costs $10 per month.", unsure: true },
-    ]),
+    extracting([{ claim: "Acme costs $10 monthly.", quote: "Acme costs $10 per month." }]),
   );
   await extractJob(
     answerIds[2],
-    extracting([{ claim: "Acme has an API.", quote: "Acme has an API.", unsure: false }]),
+    extracting([{ claim: "Acme has an API.", quote: "Acme has an API." }]),
   );
 
   await groupJob(runId, grouping([[0, 1, 2], [2], [7]]));
@@ -186,15 +181,15 @@ test("equal claims are grouped and counted once per answer for each model, as un
     {
       text: "Acme costs $10 per month.",
       perModel: [
-        { stated: 2, unsure: 1, checked: 2 },
-        { stated: 0, unsure: 0, checked: 1 },
+        { stated: 2, checked: 2 },
+        { stated: 0, checked: 1 },
       ],
     },
     {
       text: "Acme has an API.",
       perModel: [
-        { stated: 0, unsure: 0, checked: 2 },
-        { stated: 1, unsure: 0, checked: 1 },
+        { stated: 0, checked: 2 },
+        { stated: 1, checked: 1 },
       ],
     },
   ]);

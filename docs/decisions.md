@@ -103,11 +103,11 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 - **Turned down:** opinions ("best for small teams"), rankings and comparisons, claims about competitors, advice. The brand's pages cannot decide them, so they would only ever be inconclusive. Quoting the whole sentence or list item: easier to read, but the same long passage is copied for every claim in it, which doubled the cost of an extraction. Giving only the reason for one fact per claim, without the rule and its examples: Claude Sonnet then kept about one claim in six as a list. With the reason next to the rule and examples it was about one in twenty. A rule that keeps a statement about a whole set as one claim ("the self-serve plans don't include API access" instead of one claim per plan): tried twice, it brought lists back ("tracks visibility, position and sentiment") and once made up a claim about all plans that the answer did not state.
 - **Costs:** a comparison a buyer reads ("cheaper than Otterly") is not checked; only the fact about the brand inside it is kept. Quotes are sometimes cut mid-phrase ("**$245/month** (Pro"). A statement about several plans at once sometimes becomes one claim per plan, up to six rows for "the self-serve tiers don't include API or MCP access".
 
-## A claim the answer is unsure of is kept and marked
+## A fact the answer hedges is a claim like any other
 
-- **Chose:** each claim of an answer carries `unsure`, set when the answer presents the fact as uncertain, disputed or out of date ("one review says there is a free trial"). The claim itself states the fact plainly, so it groups with the answers that assert it. A count shows how many of the answers are unsure ("2 of 3 · 1 unsure"); an answer that both asserts and doubts a claim counts as sure. A later accuracy score can leave unsure claims out, since the answer did not assert them.
-- **Turned down:** leaving such facts out (the buyer still reads them); keeping them as separate claims (the same fact in two rows).
-- **Costs:** whether an answer is unsure is the model's judgement.
+- **Chose:** a fact the answer presents as uncertain or out of date ("one review says there is a free trial") is extracted, stated plainly and counted in accuracy like an asserted one. A buyer reads it as a fact all the same.
+- **Turned down:** marking such claims `unsure` and leaving them out of accuracy, which the app did until the demo preparation. On 979 claims read from real GPT, Gemini and Claude answers the mark was set on none but one Claude answer, whose web search had failed and which hedged every line. It cost a paragraph of the instructions, a column and a count on the page, and leaving such claims out of accuracy would hide the errors they carry.
+- **Costs:** an answer that warns it may be wrong is scored like one that does not.
 
 ## Claims are read from each answer as it arrives
 
@@ -162,7 +162,7 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
   - Haiku at low effort: it still thinks and gave the same quality on two answers, for about 10% less; medium has more checked runs.
   - A third step that merges claims about several plans into one: it would cost little, but the per-plan claims are what show a conflict ("Pro has no API access" in one answer, "Pro includes API access" in another), and it adds a queue and a job.
   - Prompt caching: the instructions are long enough to cache (over 512 tokens), but input is a small part of the cost, so it would save about $0.001 a run.
-- **Costs:** about 1 claim in 30 still holds two facts, more on answers full of lists; Haiku sometimes marks claims unsure because the whole answer hedges ("I could only search third-party reviews"). About $0.03 for the claims of a 6-prompt run, next to about $1 for the answers.
+- **Costs:** about 1 claim in 30 still holds two facts, more on answers full of lists. About $0.03 for the claims of a 6-prompt run, next to about $1 for the answers.
 - **Revisit when:** claims that hold two facts give wrong verdicts once claims are checked against the site; switching to Sonnet is one line. Checking claims against the site reads the same page for many claims: cache the page or check its claims in one request, and keep each prompt under 100,000 tokens.
 
 ## Pages are read again in every run
@@ -239,8 +239,14 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 - **Chose:** once a page is read, the same transaction queues one job that checks it against all of the run's claims, eight pages at a time, with the retries and dead letter queue of reading. A page on another site that never names the brand is not checked and costs nothing; every page on the brand's site is checked. The model quotes the page and gives each quote a stance; the code keeps a quote only if the page's text contains it exactly, and drops quotes for claims that do not exist.
 - **Turned down:** one call per claim and page: 24 claims and 34 pages are 816 calls instead of 34, each repeating the page. One job for the whole run after the last page: a retry would check every page again. Quote matching that ignores quotes, dashes and markdown: 7 of 478 quotes were lost, all on one markdown page that bolds its words with `**`.
-- **Costs:** a long page (the changelog, about 15,000 tokens) is read once with every claim, so a claim may be missed among many; about 1 call in 40 returned quotes for only one claim, which the code cannot tell from a page that says little.
+- **Costs:** a long page (the changelog, about 15,000 tokens) is read once with every claim, so a claim may be missed among many.
 - **Revisit when:** the exact match loses more than 1 quote in 20; then match after normalizing quotes, dashes and `*`.
+
+## The check answers for every claim
+
+- **Chose:** the model returns every claim number it was given, each with its quotes, and an empty list for a claim the page does not speak to. If a number is missing, the check throws and the queue checks the page again, up to twice; then the page shows as not checked, with the claims left out. About 1 call in 40 had returned quotes for one claim only, in an answer that was valid otherwise, and the code could not tell that from a page that says little.
+- **Turned down:** fewer claims per call (more calls, each repeating the page); accepting such answers and listing them as a known limit.
+- **Costs:** about 10 more output tokens per claim, around $0.0002 a page and $0.02 for the pages of a live run; a page whose check keeps leaving out claims is not checked at all.
 
 ## Pages are checked by Claude Haiku 5.5 at high effort
 
@@ -272,7 +278,7 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 
 ## Accuracy counts statements
 
-- **Chose:** accuracy is the share of statements that are confirmed, per model and overall. A statement is one claim stated as fact in one answer: an answer that states a claim twice counts once, and unsure statements are not counted. Conflicting and inconclusive statements are shown next to it.
+- **Chose:** accuracy is the share of statements that are confirmed, per model and overall. A statement is one claim stated as fact in one answer: an answer that states a claim twice counts once. Conflicting and inconclusive statements are shown next to it.
 - **Turned down:** the share of distinct claims, which gives a fact repeated by every answer the weight of one said once.
 - **Costs:** inconclusive statements lower accuracy although nothing contradicts them; with few pages a model's accuracy says more about what was read than about the model.
 
@@ -292,3 +298,10 @@ Each entry: what we chose, what we turned down, what it costs, and when to revis
 - **Chose:** each step that calls a model (answer, reading claims, grouping, picking pages, checking a page) stores what the call cost in `model_calls`, in the same transaction that saves its result, and the run page sums it per step and model. A Gateway call costs what the Gateway bills (`providerMetadata.gateway.cost`, web searches included). A Claude call is priced from its tokens and web searches with Anthropic's prices for Claude Haiku 5.5 in `src/costs/costs.ts` ($0.10 and $0.50 per million input and output tokens, five times that for prompts over 100,000 tokens, $0.01 a search). Fake calls cost nothing.
 - **Turned down:** reading the costs off the Gateway and Anthropic dashboards (they cannot tell one run from another); a cost column on each table a step writes (five columns on three tables instead of one table).
 - **Costs:** a call whose result is thrown away (an error after it returned, a retry) is paid but not recorded, so a run with retries costs a little more than shown. A Claude model without a price there fails its step at once instead of counting as free; switching the internal model means adding its price.
+
+## A labelled eval for the check
+
+- **Chose:** `pnpm eval` checks 5 saved pages of Peec AI's site and one old review against the 24 saved claims, in one real call per page as a run does, and compares each page's verdict with 67 verdicts labelled by hand from the page text (`eval/judge-cases.json`, each with the line that decides it). A label says what a brand manager would act on: a claim that is broadly true is Supports, not Mixed over a detail, and a page about plans for another kind of customer is Nothing relevant. It reports the pairs that disagree with their quotes, any unlabelled pair the check found something in (so it can be labelled), agreement per expected verdict, outcomes and Needs update by the app's own rules with unlabelled pairs counted as Nothing relevant, quotes dropped, claims left out, and the cost. The pairs include known traps: agency plans that share a price with brand plans, "only" claims a single plan refutes, a coarse claim about "standard plans", a page that lists "Perplexity" without saying which plan has it, a page that contradicts itself on how many models a plan includes, and an old review with euro prices.
+- **Turned down:** running it in CI (it calls a paid model and its answers vary); a labelled set for claim extraction, which needs the full list of claims expected from each answer.
+- **Costs:** about $0.04 a run on Anthropic credits. Six pages and one brand say little about other brands; the labels are one person's reading.
+- **Revisit when:** a prompt or the judge model changes; add the pages behind a wrong verdict found in a demo.
