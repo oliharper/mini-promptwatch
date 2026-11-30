@@ -137,8 +137,10 @@ export function NeedsUpdate({ flags, brand, quoteHref }: NeedsUpdateProps) {
   return (
     <>
       <p className="mb-4 text-neutral-500">
-        Pages on {brand}&apos;s site that disagree about a claim, so at least one of them is out of
-        date. Each quote shows the page it is from and the page&apos;s date.
+        Pages on {brand}&apos;s site that disagree about a claim. If they describe the same offer,
+        such as the same plan, one of them is out of date; pages about different offers, such as
+        plans for businesses and for individuals, can both be right. Each quote shows the page it is
+        from and the page&apos;s date.
       </p>
       <ul className="grid gap-4">
         {flags.map(({ pages, claims }) => (
