@@ -27,6 +27,6 @@ test("a run lists the facts the answers state about the brand, with counts per m
   await proPrice.getByText("Peec AI's Pro plan costs $245 per month.").click();
   const statement = proPrice.getByRole("listitem");
   await expect(statement).toContainText("Gemini 4 Hydrogen");
-  await expect(statement).toContainText("**$245/month** (Pro: 150 prompts, 3 models)");
+  await expect(statement).toContainText("$245/month (Pro: 150 prompts, 3 models)");
   await expect(statement).toContainText("What are the best tools");
 });
