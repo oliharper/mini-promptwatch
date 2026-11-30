@@ -94,7 +94,7 @@ export default async function RunOverviewPage({
         <div className="mt-4">
           <Panel
             title="Needs update"
-            note={`Pages on ${project.brandName}'s site that disagree about a claim. If they describe the same offer, one of them is out of date; pages about different offers, such as plans for businesses and for individuals, can both be right.`}
+            note={`Pages on ${project.brandName}'s site say different things about the same fact`}
           >
             <NeedsUpdate flags={flags} loaded={loaded} />
           </Panel>

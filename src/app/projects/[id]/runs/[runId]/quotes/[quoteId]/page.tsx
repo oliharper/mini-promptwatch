@@ -25,7 +25,7 @@ export default async function QuotePage({
       loaded={loaded}
       crumbs={[
         { label: "Claims", href: `${loaded.href}/claims` },
-        { label: "Claim details", href: `${loaded.href}/claims/${quote.claimId}` },
+        { label: "Claim", href: `${loaded.href}/claims/${quote.claimId}` },
         { label: "Quote" },
       ]}
       title={quote.claim}

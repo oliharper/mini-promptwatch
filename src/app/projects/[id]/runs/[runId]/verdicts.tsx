@@ -1,7 +1,8 @@
 import type { ComponentProps } from "react";
 import type { CountedClaim } from "#claims/claims.ts";
 import { trackedModels } from "#runs/models.ts";
-import type { Evidence, Flag, JudgedClaim, Outcome } from "#verdicts/verdicts.ts";
+import type { Source } from "#sources/sources.ts";
+import type { Flag, JudgedClaim, Outcome } from "#verdicts/verdicts.ts";
 import { Badge, Cell, ModelChip, Table, TextLink } from "#app/components.tsx";
 import type { LoadedRun } from "./load-run.ts";
 
@@ -87,7 +88,7 @@ export function ClaimTable({ label, claims, loaded }: ClaimTableProps) {
   );
 }
 
-export function Statements({ claim }: { claim: JudgedClaim<CountedClaim> }) {
+function Statements({ claim }: { claim: JudgedClaim<CountedClaim> }) {
   return (
     <ul className="grid gap-2">
       {claim.statements.map((statement) => (
@@ -103,41 +104,78 @@ export function Statements({ claim }: { claim: JudgedClaim<CountedClaim> }) {
   );
 }
 
-type QuoteProps = { quote: Evidence; quoteHref: string };
+export function siteName(address: string) {
+  return new URL(address).hostname.replace(/^www\./, "");
+}
 
-const stanceNames = { supports: "Supports", contradicts: "Contradicts", related: "Related" };
+export function pageName({ address, onBrandSite }: Source) {
+  const path = new URL(address).pathname.replace(/\/$/, "");
+  return onBrandSite ? `${siteName(address)}${path}` : siteName(address);
+}
 
-export function Quote({ quote, quoteHref }: QuoteProps) {
+export function PageTag({ source }: { source: Source }) {
   return (
-    <li className="border-l-2 border-neutral-200 pl-3">
-      <p>
-        <span className="text-neutral-500">{stanceNames[quote.stance]}:</span> <q>{quote.quote}</q>
-      </p>
-      <p className="mt-1 text-xs">
-        <TextLink href={`${quoteHref}/${quote.id}`}>Check on the page</TextLink>
-      </p>
-    </li>
+    <span className="rounded-md bg-neutral-100 px-2 py-1 text-xs whitespace-nowrap text-neutral-700">
+      {pageName(source)}
+    </span>
   );
 }
 
 export function NeedsUpdate({ flags, loaded }: { flags: Flag<CountedClaim>[]; loaded: LoadedRun }) {
   return (
-    <ul className="grid gap-3">
-      {flags.map(({ pages, claims }) => (
-        <li key={pages.map((page) => page.id).join()} className="rounded-md bg-neutral-50 p-3">
-          <p className="font-medium">
-            {pages.length === 1 ? "A page disagrees with itself" : "Pages disagree"}:{" "}
-            {pages.map((page) => page.title ?? page.address).join(" and ")}
-          </p>
-          <ul className="mt-2 grid gap-1">
-            {claims.map(({ claim }) => (
-              <li key={claim.id}>
-                <TextLink href={`${loaded.href}/claims/${claim.id}`}>{claim.text}</TextLink>
-              </li>
-            ))}
-          </ul>
-        </li>
+    <div className="grid gap-3">
+      {flags.map(({ pages, claims: [example, ...more] }) => (
+        <article
+          key={pages.map((page) => page.id).join()}
+          aria-label={example.claim.text}
+          className="rounded-lg border border-neutral-200"
+        >
+          <div className="flex items-baseline justify-between gap-4 px-4 pt-3">
+            <TextLink href={`${loaded.href}/claims/${example.claim.id}`}>
+              {example.claim.text}
+            </TextLink>
+            {more.length > 0 && (
+              <details className="shrink-0 text-right">
+                <summary className="cursor-pointer text-blue-700">
+                  +{more.length} more {more.length === 1 ? "claim" : "claims"}
+                </summary>
+                <ul className="mt-1 grid gap-1">
+                  {more.map(({ claim }) => (
+                    <li key={claim.id}>
+                      <TextLink href={`${loaded.href}/claims/${claim.id}`}>{claim.text}</TextLink>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+          <div className="mt-3 grid divide-neutral-200 border-t border-neutral-100 lg:grid-cols-2 lg:divide-x">
+            <Side says="yes" quotes={example.supporting} />
+            <Side says="no" quotes={example.contradicting} />
+          </div>
+        </article>
       ))}
-    </ul>
+    </div>
+  );
+}
+
+type SideProps = { says: "yes" | "no"; quotes: Flag<CountedClaim>["claims"][number]["supporting"] };
+
+function Side({ says, quotes }: SideProps) {
+  const pages = [...new Map(quotes.map(({ source }) => [source.id, source])).values()];
+
+  return (
+    <section aria-label={`Says ${says}`} className="p-4">
+      <p className="flex flex-wrap items-center gap-2">
+        <Badge tone={says === "yes" ? "green" : "red"}>Says {says}</Badge>
+        <PageTag source={pages[0]} />
+        {pages.length > 1 && (
+          <span className="text-xs text-neutral-500">
+            +{pages.length - 1} {pages.length === 2 ? "page" : "pages"}
+          </span>
+        )}
+      </p>
+      <p className="mt-2 text-neutral-700">“{quotes[0].quote}”</p>
+    </section>
   );
 }

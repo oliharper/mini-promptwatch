@@ -32,6 +32,8 @@
     "pg-boss": "12",
     "react": "19",
     "react-dom": "19",
+    "react-markdown": "10",
+    "remark-gfm": "4",
     "zod": "4"
   },
   "devDependencies": {
